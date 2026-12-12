@@ -4,7 +4,7 @@ from langchain_core.tools import InjectedToolArg, tool
 from pydantic import Field, SkipValidation
 
 from app.core.browser.browser_oper import BrowserOper
-from app.graph.tools.base import ToolResult
+from app.graph.tools.base import ToolResult, format_numbered_lines
 from app.graph.tools.tool_registry import ToolRegistry
 
 
@@ -26,4 +26,15 @@ async def execute_js(
     browser_oper: Annotated[BrowserOper | None, InjectedToolArg, SkipValidation] = None,
 ) -> ToolResult:
     js_result = await browser_oper.runtime.execute_js(js_code)
-    return ToolResult.ok([js_result], "执行js成功")
+
+    if isinstance(js_result, dict):
+        result_lines = [f"{key}: {value}" for key, value in js_result.items()]
+    elif isinstance(js_result, str):
+        result_lines = js_result.splitlines()
+    else:
+        result_lines = [str(js_result)]
+
+    return ToolResult.ok(
+        data=format_numbered_lines("\n".join(result_lines), start_line=1),
+        summary="执行js成功",
+    )

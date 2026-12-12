@@ -4,7 +4,7 @@ from langchain_core.tools import InjectedToolArg, tool
 from pydantic import Field, SkipValidation
 
 from app.core.browser.browser_oper import BrowserOper
-from app.graph.tools.base import ToolResult
+from app.graph.tools.base import ToolResult, format_numbered_lines
 from app.graph.tools.tool_registry import ToolRegistry
 
 
@@ -15,16 +15,20 @@ async def get_logpoint_data(
     browser_oper: Annotated[BrowserOper | None, InjectedToolArg, SkipValidation] = None,
 ) -> ToolResult:
     logpoint_data = await browser_oper.debug.get_logpoint_data_by_uuid(logpoint_uuid)
-    result = []
-    for data in logpoint_data:
+
+    if not logpoint_data:
+        return ToolResult.ok(None, summary=f"logpoint_uuid:{logpoint_uuid} 暂无断点捕获数据")
+
+    lines = [f"[Logpoint {logpoint_uuid}] 共捕获 {len(logpoint_data)} 个变量"]
+    for idx, data in enumerate(logpoint_data, start=1):
         if data.object_id:
             object_value = await browser_oper.debug.get_object_by_object_id(data.object_id)
-            result.append({
-                data.var_name: object_value,
-            })
+            value_text = str(object_value)
         else:
-            result.append({
-                data.var_name: data.value,
-            })
+            value_text = str(data.value)
+        lines.append(f"{idx}| {data.var_name} ({data.type}) = {value_text}")
 
-    return ToolResult.ok(result, summary=f"获取logpoint_uuid:{logpoint_uuid} 的数据成功")
+    return ToolResult.ok(
+        data="\n".join(lines),
+        summary=f"获取logpoint_uuid:{logpoint_uuid} 的数据成功",
+    )

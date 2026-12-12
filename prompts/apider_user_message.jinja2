@@ -2,13 +2,13 @@
 {{ user_input }}
 
 {% if script_list %}
-## script_list:
-{{ script_list }}
+## script_list（最近一次 list_scripts 结果）:
+{{ script_list[-1] if script_list is iterable and script_list is not string else script_list }}
 {% endif %}
 
 {% if request_list %}
-## request_list:
-{{ request_list }}
+## request_list（最近一次 list_requests 结果）:
+{{ request_list[-1] if request_list is iterable and request_list is not string else request_list }}
 {% endif %}
 
 {% if facts %}

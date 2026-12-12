@@ -5,7 +5,7 @@ from pydantic import Field, SkipValidation
 
 from app.common.constants import MAX_SCRIPT_CODE_CHARS
 from app.core.browser.browser_oper import BrowserOper
-from app.graph.tools.base import ToolResult
+from app.graph.tools.base import ToolResult, format_numbered_lines
 from app.graph.tools.tool_registry import ToolRegistry
 
 
@@ -21,12 +21,13 @@ async def get_script_code(
     browser_oper: Annotated[BrowserOper | None, InjectedToolArg, SkipValidation] = None,
 ) -> ToolResult:
     """
-    根据script_id获取js源码
+    根据script_id获取js源码，返回 `行号| 代码` 格式的可视化文本
     """
     try:
         if max_len > MAX_SCRIPT_CODE_CHARS:
             max_len = MAX_SCRIPT_CODE_CHARS
         code_with_line = await browser_oper.debug.get_script_code_by_id(script_id)
+
         parts = []
         for item in code_with_line:
             line_no = item["line"]
@@ -38,14 +39,22 @@ async def get_script_code(
             col_start = start_column if line_no == start_line else 0
             col_end = end_column if line_no == end_line else len(code)
 
-            parts.append(code[col_start:col_end])
+            # 行号标注列区间，便于 LLM 后续按列读取
+            prefix = ""
+            if line_no == start_line and start_column > 0:
+                prefix += f"[列 {start_column}..] "
+            if line_no == end_line and end_column < len(code):
+                prefix += f"[..列 {end_column}] "
+            parts.append(prefix + code[col_start:col_end])
 
         result = "\n".join(parts)
         result = result[:max_len]
 
         if result:
+            header = f"[script_id={script_id} | 行 {start_line}..{end_line}]"
+            data = format_numbered_lines(result, start_line=start_line)
             return ToolResult.ok(
-                data=[{"code": result}],
+                data=f"{header}\n{data}",
                 summary=f"获取js源码成功。最大字符数:{max_len}",
             )
         return ToolResult.error(

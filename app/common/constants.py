@@ -57,3 +57,15 @@ MAX_TOOL_COUNT: Final[int] = 30
 
 # 用户配置文件存放位置
 USER_CONFIG_PATH: Final[Path]=Path(__file__).parents[2] / "config" / "config.yaml"
+
+# 日志文件存放目录（根目录 logs/）
+LOG_DIR_PATH: Final[Path] = Path(__file__).parents[2] / "logs"
+
+# 大结果落盘目录（根目录 agent_space/）
+AGENT_SPACE_DIR_PATH: Final[Path] = Path(__file__).parents[2] / "agent_space"
+
+# 工具返回结果触发落盘的默认最大字符数
+DEFAULT_MAX_TOOL_RESULT_CHARS: Final[int] = 8000
+
+# read_tool_result 单次读取最大字符数
+MAX_READ_TOOL_RESULT_CHARS: Final[int] = 12000

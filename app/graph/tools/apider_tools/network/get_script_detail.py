@@ -1,4 +1,3 @@
-from dataclasses import asdict
 from typing import Annotated
 
 from langchain_core.tools import InjectedToolArg, tool
@@ -22,8 +21,15 @@ async def get_script_detail(
         scripts_list = await browser_oper.debug.get_scripts_list()
         for script in scripts_list:
             if script.script_id == script_id:
+                detail_text = "\n".join([
+                    f"script_id: {script.script_id}",
+                    f"url: {script.url}",
+                    f"execution_context_id: {script.execution_context_id}",
+                    f"is_module: {script.is_module}",
+                    f"source_map_url: {script.source_map_url}",
+                ])
                 return ToolResult.ok(
-                    data=[asdict(script)],
+                    data=detail_text,
                     summary=f"获取script_id:{script_id} js详情成功",
                 )
         return ToolResult.error(f"获取script_id:{script_id}详情失败", "js详情为空")

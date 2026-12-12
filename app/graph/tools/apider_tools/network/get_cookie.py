@@ -19,10 +19,27 @@ async def get_cookie(
     if not cookies:
         return ToolResult.error("获取cookie失败", "cookie为空")
 
-    if not domain:
-        return ToolResult.ok(cookies, "获取cookie成功")
+    if domain:
+        cookies = [item for item in cookies if domain in item.get("domain", "")]
 
-    filtered_cookie = [
-        item for item in cookies if domain in item.get("domain", "")
-    ]
-    return ToolResult.ok(filtered_cookie, "获取cookie成功")
+    if not cookies:
+        return ToolResult.error("获取cookie失败", f"未找到domain包含 '{domain}' 的cookie")
+
+    lines = []
+    for idx, item in enumerate(cookies, start=1):
+        attrs = []
+        if item.get("path"):
+            attrs.append(f"path={item['path']}")
+        if item.get("httpOnly"):
+            attrs.append("httpOnly=True")
+        if item.get("secure"):
+            attrs.append("secure=True")
+        if item.get("expires") is not None:
+            attrs.append(f"expires={item['expires']}")
+        attr_text = f" ({', '.join(attrs)})" if attrs else ""
+        lines.append(f"{idx}| [{item.get('domain', '')}] {item.get('name', '')} = {item.get('value', '')}{attr_text}")
+
+    return ToolResult.ok(
+        data="\n".join(lines),
+        summary=f"获取cookie成功，共 {len(lines)} 条",
+    )

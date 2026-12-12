@@ -6,7 +6,7 @@ from langchain_core.tools import InjectedToolArg, tool
 from pydantic import Field, SkipValidation
 
 from app.core.browser.browser_oper import BrowserOper
-from app.graph.tools.base import ToolResult
+from app.graph.tools.base import ToolResult, format_numbered_lines
 from app.graph.tools.tool_registry import ToolRegistry
 
 
@@ -103,7 +103,7 @@ async def search_js_by_keyword(
     context_chars: Annotated[int, Field(description="匹配点前后各截取的字符数，默认200")] = 200,
     browser_oper: Annotated[BrowserOper | None, InjectedToolArg, SkipValidation] = None,
 ) -> ToolResult:
-    results = []
+    sections: List[str] = []
     for script_id in script_id_list:
         code_with_lines = await browser_oper.debug.get_script_code_by_id(script_id)
         lines = [item["code"] for item in code_with_lines]
@@ -112,13 +112,24 @@ async def search_js_by_keyword(
             result = _search_one(
                 js_code, lines, keyword, is_regex, case_sensitive, max_matches, context_chars
             )
-            results.append({
-                "script_id": script_id,
-                "match": result,
-            })
         except re.error as e:
-            results.append({
-                "script_id": script_id,
-                "match": f"使用re匹配错误，错误原因:{str(e)}",
-            })
-    return ToolResult.ok(results, f"在script_id_list:{script_id_list.__str__()}中搜索关键字成功")
+            sections.append(f"=== script_id: {script_id} ===\n使用re匹配错误，错误原因:{str(e)}")
+            continue
+
+        if not result:
+            sections.append(f"=== script_id: {script_id} ===\n未搜索到 '{keyword}' 的匹配结果")
+            continue
+
+        block_lines = [f"=== script_id: {script_id} (共命中 {len(result)} 处) ==="]
+        for idx, match in enumerate(result, start=1):
+            block_lines.append(
+                f"[匹配 #{idx}] 行 {match['line_start']}..{match['line_end']}, "
+                f"列 {match['column_start']}..{match['column_end']} | 命中词: {match['matched_text']}"
+            )
+            block_lines.append(format_numbered_lines(match["context"], start_line=match["line_start"]))
+        sections.append("\n".join(block_lines))
+
+    return ToolResult.ok(
+        data="\n\n".join(sections),
+        summary=f"在script_id_list:{script_id_list.__str__()}中搜索关键字成功",
+    )

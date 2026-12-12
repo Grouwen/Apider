@@ -165,3 +165,9 @@ cython_debug/
 app/test/
 
 app/main-me.py
+
+logs/
+
+agent_space/
+
+.zcode

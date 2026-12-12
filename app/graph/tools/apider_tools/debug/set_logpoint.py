@@ -34,6 +34,15 @@ async def set_logpoint(
         if reload:
             await browser_oper.dom.reload()
 
-        return ToolResult.ok([{"logpoint_uuid": logpoint_uuid}], f"设置url:{url} 的logpoint成功。")
+        data = "\n".join([
+            f"logpoint_uuid: {logpoint_uuid}",
+            f"位置: {url} 行 {line_number} 列 {column_number}",
+            f"监视变量: {', '.join(watch_variables)}",
+            f"已刷新页面: {reload}",
+        ])
+        return ToolResult.ok(
+            data=data,
+            summary=f"设置url:{url} 的logpoint成功。后续用 get_logpoint_data(logpoint_uuid) 读取捕获数据",
+        )
     except Exception as e:
         return ToolResult.error(f"设置url:{url} 的logpoint失败。", str(e))

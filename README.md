@@ -93,6 +93,7 @@ Agent 会自主规划分析路径，调用工具收集证据，最终给出接�
 | network | `get_cookie` | 获取浏览器 Cookie（支持按域名过滤） |
 | network | `get_script_detail` | 查看脚本元信息 |
 | normal | `search_function_by_ast` | 基于 esprima AST 按关键词定位函数（名称、源码、行列号） |
+| normal | `read_tool_result` | 分段或按关键词读取 `agent_space/` 下的大结果落盘文件 |
 | debug | `set_logpoint` | 在指定源码位置设置日志断点 |
 | debug | `get_logpoint_data` | 读取日志断点捕获的数据 |
 | dom | `get_aria_snapshot` / `click_dom` / `input_dom` / `scroll` | 浏览器 DOM 交互，用于触发目标行为 |
@@ -153,14 +154,23 @@ graph:
   tool:
     # 最大调用工具次数
     tool_count: 30
+    # 工具返回结果超过该字符数时自动落盘到根目录 agent_space/
+    max_result_chars: 8000
 ```
 
 ### 运行
 
-修改 `app/main.py` 中的分析目标，然后：
+支持交互式多轮 CLI 对话与命令行单次调用，运行期间终端会实时展示工具调用（`工具名 -> 结果`）、记忆压缩提示以及每轮对话的 Token 消耗，完整 Agent 轨迹自动落盘至根目录 `logs/` 下：
 
 ```bash
+# 进入交互式多轮 CLI 模式
 uv run python -m app.main
+
+# 单次执行指定分析指令
+uv run python -m app.main "分析这个页面数据加载逻辑https://spa2.scrape.center/"
+
+# 无头模式执行并在完成后继续交互
+uv run python -m app.main -q "分析这个页面数据加载逻辑https://spa2.scrape.center/" --headless -i
 ```
 
 ## 项目结构

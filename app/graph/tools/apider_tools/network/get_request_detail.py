@@ -12,22 +12,38 @@ from app.graph.tools.base import ToolResult
 from app.graph.tools.tool_registry import ToolRegistry
 
 
-def _handle_request(request: NetworkRequest) -> Dict[str, Any]:
-    request_dict = asdict(request)
+def _format_initiator(request: NetworkRequest) -> str:
+    frames = request.initiator.stack
+    if not frames:
+        return "<unknown>"
 
-    final_initiator = ""
-    for stack in request_dict["initiator"]["stack"]:
-        url = stack.get("script_id", "")
+    parts = []
+    for stack in frames:
+        url = stack.script_id or ""
         if url:
             filename = os.path.splitext(os.path.basename(urlparse(url).path))[0]
         else:
             filename = "<unknown>"
-        line_number = str(stack["line_number"] + 1)
-        column_number = str(stack["column_number"])
-        final_initiator += f" {filename}:{line_number}:{column_number} <"
+        parts.append(f"{filename}:{stack.line_number + 1}:{stack.column_number}")
 
-    request_dict["initiator"] = final_initiator[1:-2]
-    return request_dict
+    return " < ".join(parts)
+
+
+def _handle_request(request: NetworkRequest) -> str:
+    req = request.request
+    lines = [
+        f"[Request {request.request_id}] {req.method} {req.url} ({request.type})",
+        f"Initiator: {_format_initiator(request)}",
+        "Headers:",
+    ]
+    for name, value in req.headers.items():
+        lines.append(f"  {name}: {value}")
+
+    if req.post_data:
+        lines.append("Post Data:")
+        lines.append(f"  {req.post_data}")
+
+    return "\n".join(lines)
 
 
 @ToolRegistry.register
@@ -44,10 +60,10 @@ async def get_request_detail(
         request_list = await browser_oper.network.get_request_list()
         for request in request_list:
             if request.request_id == request_id:
-                result = _handle_request(request)
+                detail_text = _handle_request(request)
                 return ToolResult.ok(
-                    [result],
-                    f"调用栈：{result['initiator']}，下一步优先分析initiator中的代码。initiator返回格式：script_id:line:column",
+                    data=detail_text,
+                    summary=f"获取request_id:{request_id} 请求详细信息成功。下一步优先分析initiator中的代码。initiator返回格式：script:line:column",
                 )
 
         return ToolResult.error(

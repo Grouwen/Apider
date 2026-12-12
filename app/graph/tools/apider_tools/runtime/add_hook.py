@@ -136,6 +136,15 @@ async def add_hook(
 
     try:
         await browser_oper.runtime.add_hook(js)
-        return ToolResult.ok(data=[{"hook_id": hook_id}], summary=f"成功注入Hook: {function_path} hook_uuid: {hook_id}")
+        data = "\n".join([
+            f"hook_uuid: {hook_id}",
+            f"function_path: {function_path}",
+            f"capture: args={capture_args}, return={capture_return}, stack={capture_stack}",
+            f"max_records: {max_records}",
+        ])
+        return ToolResult.ok(
+            data=data,
+            summary=f"成功注入Hook: {function_path}，后续用 get_hook_data(hook_uuid) 读取捕获数据",
+        )
     except Exception as e:
         return ToolResult.error(f"注入hook:{function_path}失败", str(e))

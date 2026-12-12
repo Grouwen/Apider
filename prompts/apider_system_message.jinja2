@@ -64,8 +64,9 @@
 ## 工具使用与扩展工具检索（tool_search）
 
 - 当前默认已装载 **11 个核心分析工具**（`open_url`, `list_requests`, `get_request_detail`, `get_request_response`, `list_scripts`, `get_script_code`, `search_js_by_keyword`, `add_hook`, `get_hook_data`, `execute_js`, `add_facts`）以及 **`tool_search` 工具**（共 12 个工具）。
-- 当需要执行非核心操作时（例如：页面 DOM 交互如获取可访问性树/点击元素/输入文本/滚动页面、获取浏览器 Cookie、基于 AST 搜索 JS 函数、查看脚本元信息详情、设置 Logpoint 日志断点或读取断点数据），**先调用 `tool_search` 传入需求关键词检索对应工具**。
+- 当需要执行非核心操作时（例如：页面 DOM 交互如获取可访问性树/点击元素/输入文本/滚动页面、获取浏览器 Cookie、基于 AST 搜索 JS 函数、查看脚本元信息详情、设置 Logpoint 日志断点或读取断点数据、或读取 `agent_space/` 下落盘的大结果文件 `read_tool_result`），**先调用 `tool_search` 传入需求关键词检索对应工具**。
 - `tool_search` 执行后会自动将匹配的扩展工具挂载到当前会话，下一轮即可直接调用被挂载的工具。
+- **大结果落盘读取**：当某个工具返回数据过大时，系统会自动将完整结果落盘至根目录 `agent_space/` 并返回 `file_name`、预览及自动挂载 `read_tool_result`。需要查看完整内容时，直接调用 `read_tool_result` 按 `offset`/`limit` 分段读取或按 `keyword` 检索即可。
 
 ---
 

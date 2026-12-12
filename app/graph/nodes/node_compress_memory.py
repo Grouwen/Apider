@@ -5,6 +5,7 @@ from langgraph.types import Overwrite
 from app.common.constants import COMPRESS_CONTEXT_RATIO, DEFAULT_LLM_CONTEXT_SIZE
 from app.graph.apider_context import ApiderContext
 from app.graph.apider_state import ApiderState
+from app.util.log_util import cli_show_compress_start, log_trajectory
 from app.util.prompt_util import (
     load_apider_user_message_prompt,
     load_compress_memory_prompt,
@@ -23,10 +24,8 @@ async def _estimate_current_context_tokens(state: ApiderState) -> int:
     input_tokens = int(usage_metadata.get("input_tokens", 0) or 0)
 
     if input_tokens > 0:
-        # 上一次调用 LLM 的完整输入 token + 本轮 assistant tool_calls 与 tool 输出新增的 token
         return input_tokens + count_message_tokens(current_tool_result)
 
-    # 若模型未返回 usage_metadata，则完整估算 system + user + short_memory_context_list 的 token
     user_input = state["user_input"]
     short_memory_context_list = state.get("short_memory_context_list", [])
     facts = state.get("facts", [])
@@ -52,9 +51,9 @@ async def _estimate_current_context_tokens(state: ApiderState) -> int:
 
 async def node_compress_memory(state: ApiderState, runtime: Runtime[ApiderContext]):
     user_input = state["user_input"]
-    short_memory_context_list = state["short_memory_context_list"]  # 短期tool调用历史
-    current_tool_result = state["current_tool_result"]  # 当前turn的记录
-    history_compress = state.get("history_compress", {})  # 历史压缩记录
+    short_memory_context_list = state["short_memory_context_list"]
+    current_tool_result = state["current_tool_result"]
+    history_compress = state.get("history_compress", {})
     compress_memory_llm_model = runtime.context["compress_memory_llm_model"]
     user_config = runtime.context["user_config"]
 
@@ -70,12 +69,15 @@ async def node_compress_memory(state: ApiderState, runtime: Runtime[ApiderContex
     # 计算当前上下文 token 占用
     this_token = count_message_tokens(current_tool_result)
     tool_token = await _estimate_current_context_tokens(state)
-    usage_ratio = (tool_token / llm_context_size * 100) if llm_context_size else 0
+    usage_ratio = round((tool_token / llm_context_size * 100), 2) if llm_context_size else 0.0
 
-    print(f"本次tool耗费token{this_token}")
-    print(
-        f"当前上下文token占用{tool_token}/{llm_context_size} ({usage_ratio:.1f}%)，"
-        f"触发压缩阈值(70%):{max_compress_token_size}"
+    log_trajectory(
+        "MEMORY_CHECK",
+        this_turn_tool_tokens=this_token,
+        context_tokens=tool_token,
+        llm_context_size=llm_context_size,
+        usage_ratio_pct=usage_ratio,
+        compress_threshold=max_compress_token_size,
     )
 
     if tool_token < max_compress_token_size:
@@ -84,8 +86,15 @@ async def node_compress_memory(state: ApiderState, runtime: Runtime[ApiderContex
             "tool_token": tool_token,
         }
 
-    # 加载提示词，调用llm进行总结
-    print(f"当前token({tool_token})达到llm上下文({llm_context_size})的70%({max_compress_token_size})，触发压缩")
+    # 开始压缩时在 CLI 终端提示，并记录日志
+    cli_show_compress_start(tool_token, llm_context_size, max_compress_token_size)
+    log_trajectory(
+        "MEMORY_COMPRESS_START",
+        context_tokens=tool_token,
+        llm_context_size=llm_context_size,
+        compress_threshold=max_compress_token_size,
+    )
+
     chain = compress_memory_llm_model | JsonOutputParser()
     no_current_tool_result = [
         item for item in short_memory_context_list if item not in current_tool_result
@@ -99,13 +108,13 @@ async def node_compress_memory(state: ApiderState, runtime: Runtime[ApiderContex
         history_compress = await chain.ainvoke(compress_memory_prompt)
 
     except Exception as e:
-        print("调用压缩llm失败，错误原因：", str(e))
+        log_trajectory("MEMORY_COMPRESS_ERROR", error=str(e))
         return {
             "history_compress": history_compress,
             "tool_token": tool_token,
         }
 
-    print(f"压缩后的数据:{history_compress}")
+    log_trajectory("MEMORY_COMPRESS_DONE", history_compress=history_compress)
 
     return {
         "history_compress": history_compress,

@@ -5,3 +5,5 @@ graph:
   tool:
     # 最大调用工具次数
     tool_count: 30
+    # 工具返回结果超过该字符数时自动落盘到根目录 agent_space/
+    max_result_chars: 8000

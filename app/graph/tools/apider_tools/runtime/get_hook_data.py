@@ -4,7 +4,7 @@ from langchain_core.tools import InjectedToolArg, tool
 from pydantic import Field, SkipValidation
 
 from app.core.browser.browser_oper import BrowserOper
-from app.graph.tools.base import ToolResult
+from app.graph.tools.base import ToolResult, format_numbered_lines
 from app.graph.tools.tool_registry import ToolRegistry
 
 
@@ -22,13 +22,23 @@ async def get_hook_data(
 
     if mode == "summary":
         last = records[-1]
+        data = "\n".join([
+            f"hook_uuid: {hook_uuid}",
+            f"call_count: {len(records)}",
+            f"last_call_time: {last.get('timestamp')}",
+            f"last_args_preview: {str(last.get('args', ''))[:200]}",
+        ])
         return ToolResult.ok(
-            data=[{
-                "hook_id": hook_uuid,
-                "call_count": len(records),
-                "last_call_time": last.get("timestamp"),
-                "last_args_preview": str(last.get("args", ""))[:200],
-            }],
+            data=data,
             summary=f"获取hook数据成功，hook_id:{hook_uuid} 共捕获 {len(records)} 次调用",
         )
-    return ToolResult.ok(data=records, summary=f"返回 {len(records)} 条原始记录")
+
+    lines = [f"[Hook {hook_uuid}] 共 {len(records)} 条原始记录"]
+    for idx, record in enumerate(records, start=1):
+        lines.append(f"# {idx}")
+        lines.append(format_numbered_lines(str(record), start_line=1))
+
+    return ToolResult.ok(
+        data="\n".join(lines),
+        summary=f"返回 {len(records)} 条原始记录",
+    )

@@ -11,6 +11,7 @@ def init_llm_model()->BaseChatModel:
         api_key=llm_config.llm_api_key,
         base_url=llm_config.llm_base_url,
         temperature=0,
-        streaming=True
+        streaming=True,
+        stream_usage=True,
     )
     return llm

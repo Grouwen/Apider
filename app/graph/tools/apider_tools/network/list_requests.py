@@ -38,27 +38,30 @@ async def list_requests(
     browser_oper: Annotated[BrowserOper | None, InjectedToolArg, SkipValidation] = None,
 ) -> ToolResult:
     request_list = await browser_oper.network.get_request_list()
-    results = {}
+
+    grouped: Dict[str, Dict[str, Any]] = {}
     for request in request_list:
         domain_and_filename = _extract_url_info(request.request.url)
         domain = domain_and_filename["target_domain"]
         filename = domain_and_filename["filename"]
 
-        if domain not in results:
-            results[domain] = {
-                "total_count": 0,
-                "requests": [],
-            }
-        results[domain]["total_count"] += 1
-        results[domain]["requests"].append({
-            "request_id": request.request_id,
-            "filename": filename,
-            "timestamp": request.timestamp,
-            "method": request.request.method,
-            "post_data": request.request.post_data[:post_data_limit] if request.request.post_data else None,
-        })
+        group = grouped.setdefault(domain, {"count": 0, "lines": []})
+        group["count"] += 1
+        line = f"  - [{request.request_id}] {request.request.method} /{filename} | time={request.timestamp}"
+        post_data = request.request.post_data
+        if post_data:
+            line += f" | post_data: {post_data[:post_data_limit]}"
+        group["lines"].append(line)
+
+    if not grouped:
+        return ToolResult.error("获取fetch/xhr请求列表失败", "暂无捕获的fetch/xhr请求")
+
+    sections = ["[所有请求已按域名分组，需要详情请用 get_request_detail]"]
+    for domain, group in grouped.items():
+        sections.append(f"[{domain}] (共 {group['count']} 条请求)")
+        sections.extend(group["lines"])
 
     return ToolResult.ok(
-        data=[results],
-        summary="获取fetch/xhr请求列表成功,post_data最多显示400字符，需要详情，使用get_request_detail",
+        data="\n".join(sections),
+        summary="获取fetch/xhr请求列表成功,post_data最多显示400字符",
     )
