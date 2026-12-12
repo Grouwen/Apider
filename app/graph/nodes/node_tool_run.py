@@ -54,13 +54,20 @@ def _update_prompt(tool_name_str: str,
 
 async def node_tool_run(state:ApiderState,runtime:Runtime[ApiderContext]):
     llm_resp = state["llm_resp"]
+    tools = list(state.get("tools", []))
     request_list = state.get("request_list",[])
     script_list = state.get("script_list",[])
     facts = state.get("facts",[])
     tool_count = state.get("tool_count",0)
     tool_registry = runtime.context["tool_registry"]
     browser_oper = runtime.context["browser_oper"]
+    embedding_model = runtime.context.get("embedding_model")
 
+    existing_tool_names = {
+        t.get("function", {}).get("name")
+        for t in tools
+        if isinstance(t, dict)
+    }
 
     update_prompt_dict: Dict[str, List] = {
         "facts": facts,
@@ -74,9 +81,23 @@ async def node_tool_run(state:ApiderState,runtime:Runtime[ApiderContext]):
         tool_name_str = call["name"].strip()
         tool_args = call["args"]
         try:
-            call_cls = tool_registry.get(tool_name_str)
-            tool = call_cls(browser_oper=browser_oper)
-            result: ToolResult = await tool.run(**tool_args)
+            tool = tool_registry.get(tool_name_str)
+            if tool is None:
+                raise ValueError(f"未找到工具: {tool_name_str}")
+            invoke_args = {**tool_args, "browser_oper": browser_oper}
+            if tool_name_str == "tool_search":
+                invoke_args["tool_registry"] = tool_registry
+                invoke_args["embedding_model"] = embedding_model
+            result: ToolResult = await tool.ainvoke(invoke_args)
+
+            # 若为 tool_search，将检索到的扩展工具 schema 动态挂载到 state["tools"]
+            if tool_name_str == "tool_search" and result.success and result.data:
+                for item in result.data:
+                    schema = item.get("schema")
+                    matched_name = item.get("name")
+                    if schema and matched_name and matched_name not in existing_tool_names:
+                        tools.append(schema)
+                        existing_tool_names.add(matched_name)
         except Exception as e:
             result = ToolResult.error(f"调用工具{call["name"]}出现错误", str(e))
 
@@ -114,6 +135,7 @@ async def node_tool_run(state:ApiderState,runtime:Runtime[ApiderContext]):
 
     # 返回
     return {
+        "tools": tools,
         "tool_count":tool_count,
         "long_memory_context_list": final_results,
         "short_memory_context_list": final_results,

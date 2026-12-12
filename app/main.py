@@ -13,6 +13,7 @@ from app.graph.apider_state import ApiderState
 from app.graph.tools.tool_registry import ToolRegistry
 from app.infrastructure.browser import init_playwright_and_browser
 from app.infrastructure.compress_memory_llm_model import init_compress_memory_llm_model
+from app.infrastructure.embedding_model import init_embedding_model
 from app.infrastructure.llm_model import init_llm_model
 
 async def main(user_input:str,headless:bool = True):
@@ -26,6 +27,7 @@ async def main(user_input:str,headless:bool = True):
         # 初始化 infrastructure
         llm_model = init_llm_model()
         compress_memory_llm_model = init_compress_memory_llm_model()
+        embedding_model = init_embedding_model()
         playwright_and_browser = await init_playwright_and_browser(headless)
         playwright:Playwright = playwright_and_browser["playwright"]
         browser:Browser = playwright_and_browser["browser"]
@@ -39,9 +41,9 @@ async def main(user_input:str,headless:bool = True):
         await cdp.send("Runtime.enable")
         browser_oper = BrowserOper(context, page, cdp)
 
-        # 初始化tools
+        # 初始化tools（默认仅加载 11 个核心工具 + tool_search，共 12 个核心工具）
         tool_registry = ToolRegistry()
-        tools = tool_registry.all_schemas()
+        tools = tool_registry.core_schemas()
 
         # 定义state
         apider_state = ApiderState(
@@ -51,6 +53,7 @@ async def main(user_input:str,headless:bool = True):
         apider_context = ApiderContext(
             llm_model=llm_model,
             compress_memory_llm_model=compress_memory_llm_model,
+            embedding_model=embedding_model,
             browser_oper=browser_oper,
             tool_registry=tool_registry,
             user_config=user_config

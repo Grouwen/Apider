@@ -67,22 +67,35 @@ Agent 会自主规划分析路径，调用工具收集证据，最终给出接�
 
 ## 工具列表
 
+默认向 LLM 绑定 **12 个核心工具（11 个核心分析工具 + `tool_search`）**，其余扩展工具可通过 `tool_search`（基于 OpenAI 兼容格式的 Embedding 模型向量检索）按需检索并动态挂载：
+
+### 核心工具（默认加载，共 12 个）
+
 | 分类 | 工具 | 说明 |
 |---|---|---|
+| dom | `open_url` | 打开目标网站地址 |
 | network | `list_requests` | 列出捕获的网络请求（含噪声过滤） |
 | network | `get_request_detail` | 查看请求详情（URL、请求头、调用栈） |
 | network | `get_request_response` | 获取响应体 |
 | network | `list_scripts` | 列出页面加载的 JS 脚本 |
-| network | `get_script_detail` | 查看脚本元信息 |
 | network | `get_script_code` | 按 script_id 读取脚本源码 |
 | network | `search_js_by_keyword` | 在脚本中按关键词搜索 |
-| normal | `search_function_by_ast` | 基于 esprima AST 按关键词定位函数（名称、源码、行列号） |
-| debug | `set_logpoint` | 在指定源码位置设置日志断点 |
-| debug | `get_logpoint_data` | 读取日志断点捕获的数据 |
 | runtime | `add_hook` | 对页面全局函数/对象方法注入 Hook |
 | runtime | `get_hook_data` | 读取 Hook 捕获的输入输出 |
 | runtime | `execute_js` | 在页面上下文执行 JS（用于只读查询与计算验证） |
-| dom | `open_url` / `click_dom` / `input_dom` / `scroll` / `get_aria_snapshot` | 浏览器交互，用于触发目标行为 |
+| normal | `add_facts` | 记录已验证的关键事实与突破 |
+| normal | `tool_search` | 基于 Embedding 向量检索并动态挂载扩展工具 |
+
+### 扩展工具（通过 `tool_search` 检索挂载）
+
+| 分类 | 工具 | 说明 |
+|---|---|---|
+| network | `get_cookie` | 获取浏览器 Cookie（支持按域名过滤） |
+| network | `get_script_detail` | 查看脚本元信息 |
+| normal | `search_function_by_ast` | 基于 esprima AST 按关键词定位函数（名称、源码、行列号） |
+| debug | `set_logpoint` | 在指定源码位置设置日志断点 |
+| debug | `get_logpoint_data` | 读取日志断点捕获的数据 |
+| dom | `get_aria_snapshot` / `click_dom` / `input_dom` / `scroll` | 浏览器 DOM 交互，用于触发目标行为 |
 
 ## 快速开始
 
@@ -123,6 +136,11 @@ MODEL_LLM_BASE_URL=https://api.openai.com/v1
 COMPRESS_MEMORY_MODEL_LLM_MODEL=gpt-4o-mini
 COMPRESS_MEMORY_MODEL_LLM_API_KEY=sk-xxxx
 COMPRESS_MEMORY_MODEL_LLM_BASE_URL=https://api.openai.com/v1
+
+# 工具检索 Embedding 模型（仅支持 OpenAI 兼容格式 API）
+EMBEDDING_MODEL_EMBEDDING_MODEL=text-embedding-3-small
+EMBEDDING_MODEL_EMBEDDING_API_KEY=sk-xxxx
+EMBEDDING_MODEL_EMBEDDING_BASE_URL=https://api.openai.com/v1
 ```
 ### 用户配置
 

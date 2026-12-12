@@ -1,7 +1,8 @@
-from abc import ABC, abstractmethod
 from dataclasses import dataclass
-from enum import Enum
-from typing import Any, Dict, List, ClassVar
+from typing import Any, Dict, List
+
+from langchain_core.tools import BaseTool as LCBaseTool
+from langchain_core.utils.function_calling import convert_to_openai_tool
 
 
 @dataclass
@@ -12,64 +13,34 @@ class ToolResult:
     error_msg: str
 
     @classmethod
-    def ok(cls,data: List[dict] | None,summary:str) -> "ToolResult":
-        return cls(success=True, data=data, summary=summary,error_msg="")
+    def ok(cls, data: List[dict] | None, summary: str) -> "ToolResult":
+        return cls(success=True, data=data, summary=summary, error_msg="")
 
     @classmethod
-    def error(cls,summary: str,error_msg:str) -> "ToolResult":
+    def error(cls, summary: str, error_msg: str) -> "ToolResult":
         return cls(success=False, data=None, summary=summary, error_msg=error_msg)
 
-class ToolArgsType(Enum):
-    STR = "string"
-    INT = "number"
-    FLOAT = "number"
-    BOOL = "boolean"
-    LIST = "array"
-    DICT = "object"
 
-@dataclass
-class ToolArgsDescription:
-    name: str
-    type: ToolArgsType
-    description: str
-    required: bool
+def is_core_tool(tool_obj: LCBaseTool) -> bool:
+    extras = getattr(tool_obj, "extras", None) or {}
+    return bool(extras.get("is_core", False))
 
-class BaseTool(ABC):
+
+def tool_to_schema(tool_obj: LCBaseTool) -> Dict[str, Any]:
+    return convert_to_openai_tool(tool_obj)
+
+
+def tool_to_embedding_text(tool_obj: LCBaseTool) -> str:
     """
-    工具信息作为类属性
+    生成用于 Embedding 向量检索的工具语义描述文本
     """
-    name: ClassVar[str]
-    description: ClassVar[str]
-    args: ClassVar[List[ToolArgsDescription]]
-
-    @abstractmethod
-    async def run(self, **kwargs) -> ToolResult:
-        raise NotImplementedError
-
-    @classmethod
-    def to_schemas(cls) -> Dict[str, Any]:
-        """
-        自动生成 OpenAI / 千问 function calling 格式的 json
-        """
-        properties = {}
-        required = []
-        for arg in cls.args:
-            properties[arg.name] = {
-                "type": arg.type.value,
-                "description": arg.description,
-            }
-            if arg.required:
-                required.append(arg.name)
-
-        return {
-            "type": "function",
-            "function": {
-                "name": cls.name,
-                "description": cls.description,
-                "parameters": {
-                    "type": "object",
-                    "properties": properties,
-                    "required": required,
-                },
-            },
-        }
+    schema = tool_to_schema(tool_obj)
+    fn = schema.get("function", {})
+    properties = fn.get("parameters", {}).get("properties", {})
+    args_desc = ", ".join(
+        f"{name}({prop.get('type', 'any')}): {prop.get('description', '')}"
+        for name, prop in properties.items()
+    )
+    if args_desc:
+        return f"工具名称: {tool_obj.name}\n功能描述: {tool_obj.description}\n参数说明: {args_desc}"
+    return f"工具名称: {tool_obj.name}\n功能描述: {tool_obj.description}"
