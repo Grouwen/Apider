@@ -1,7 +1,7 @@
 graph:
-  compress:
-    # 触发总结的token数
-    token_size: 40000
+  llm:
+    # llm上下文大小（单位：token），当token占了llm上下文的70%时触发压缩
+    context_size: 128000
   tool:
     # 最大调用工具次数
     tool_count: 30

@@ -144,12 +144,12 @@ EMBEDDING_MODEL_EMBEDDING_BASE_URL=https://api.openai.com/v1
 ```
 ### 用户配置
 
-你可以在/config/config.yaml中自定义配置
+你可以在 `/config/config.yaml` 中自定义配置：
 ```yaml
 graph:
-  compress:
-    # 触发总结的token数
-    token_size: 40000
+  llm:
+    # LLM 上下文窗口大小（单位：token），当 token 占用达到该值的 70% 时触发记忆压缩
+    context_size: 128000
   tool:
     # 最大调用工具次数
     tool_count: 30
