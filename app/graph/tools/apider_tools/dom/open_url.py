@@ -17,6 +17,9 @@ async def open_url(
 ) -> ToolResult:
     try:
         await browser_oper.dom.goto(url, wait_for_load=wait_for_load)
-        return ToolResult.ok(None, f"成功打开：{url}")
+        return ToolResult.ok(
+            None,
+            f"成功打开：{url}。页面已跳转，之前的 request_id/script_id 已失效，请重新调用 list_requests / list_scripts 获取新ID。",
+        )
     except Exception as e:
         return ToolResult.error(f"打开失败：{url}", error_msg=str(e))

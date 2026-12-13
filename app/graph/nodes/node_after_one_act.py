@@ -4,7 +4,7 @@ from app.common.constants import MAX_TOOL_COUNT
 from app.graph.apider_context import ApiderContext
 from app.graph.apider_state import ApiderState
 from app.util.graph_util import hitl_is_continue
-from app.util.log_util import cli_show_final_response, log_trajectory
+from app.util.log_util import cli_output, log_trajectory
 
 
 async def node_after_one_act(state: ApiderState, runtime: Runtime[ApiderContext]):
@@ -23,18 +23,15 @@ async def node_after_one_act(state: ApiderState, runtime: Runtime[ApiderContext]
             max_tool_count=max_tool_count,
         )
         is_continue = hitl_is_continue(
-            f"工具调用达到最大次数（{state['tool_count']}/{max_tool_count}），是否增加10次工具调用（输入 1 继续，其他结束）"
+            f"工具调用达到最大次数（{state['tool_count']}/{max_tool_count}），是否增加10次工具调用"
+            "（输入 1 继续；输入其他内容则总结当前进展并结束）"
         )
         if is_continue:
             max_tool_count = tool_count + 10
             log_trajectory("TOOL_LIMIT_EXTENDED", new_max_tool_count=max_tool_count)
         else:
             log_trajectory("TOOL_LIMIT_STOPPED", round_tokens=round_tokens, consume_tokens=consume_tokens)
-            cli_show_final_response(
-                content="已停止继续调用工具，本轮分析结束。",
-                round_tokens=round_tokens,
-                total_tokens=consume_tokens,
-            )
+            cli_output("[Apider] 已停止调用工具，正在总结当前进展...")
 
     return {
         "max_tool_count": max_tool_count,

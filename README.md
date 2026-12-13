@@ -24,10 +24,10 @@ Agent 会自主规划分析路径，调用工具收集证据，最终给出接�
 
 ## 核心特性
 
-- **ReAct 式 Agent 架构**：基于 LangGraph 状态图实现 `LLM 决策 → 工具执行 → 证据回传 → 再决策` 的循环，支持 interrupt 人机交互
+- **ReAct 式 Agent 架构**：基于 LangGraph 状态图实现 `LLM 决策 → 工具执行 → 证据回传 → 再决策` 的循环，支持 interrupt 人机交互（达到工具次数上限时可确认追加，或让模型总结当前进展后结束）
 - **静态 + 动态结合的分析工具链**：封装 CDP Network / Debugger / Runtime 三大域，提供 15+ 个分析工具
 - **AST 函数级定位**：基于 esprima 解析 JS 语法树，按关键词定位函数源码与行列号，避免全文读取大 bundle
-- **长短记忆 + 上下文压缩**：工具结果按 token 阈值（默认 10k）触发 LLM 摘要压缩，支撑 30+ 轮长链路分析不爆上下文
+- **长短记忆 + 上下文压缩**：上下文 token 占用达到 LLM 上下文窗口的 70% 时触发 LLM 摘要压缩，支撑 30+ 轮长链路分析不爆上下文
 - **证据分级 Prompt 工程**：System Prompt 强制区分「已观察 / 推测 / 已验证」，杜绝模型把猜测写成事实
 - **噪声过滤**：内置请求噪声匹配规则（埋点上报、静态资源、第三方统计域名等），让 Agent 聚焦业务请求
 
@@ -185,13 +185,14 @@ uv run python -m app.main -q "分析这个页面数据加载逻辑https://spa2.s
 │   ├── graph/                     # LangGraph 状态图
 │   │   ├── apider_graph.py        # 图定义与路由
 │   │   ├── apider_state.py        # 状态定义（长短记忆、token 计数）
-│   │   ├── nodes/                 # 节点：LLM 调用 / 工具执行 / 记忆压缩 / 计数
+│   │   ├── nodes/                 # 节点：LLM 调用 / 工具执行 / 记忆压缩 / 计数与次数确认 / 进展总结
 │   │   └── tools/                 # 工具注册表与 15+ 分析工具
 │   ├── infrastructure/            # 浏览器与 LLM 初始化
 │   └── util/                      # AST、提示词、token 计数等工具函数
 ├── prompts/                       # Jinja2 提示词模板
 │   ├── apider_system_message.jinja2   # 系统提示词（分析方法论 + 证据分级）
 │   ├── apider_user_message.jinja2
+│   ├── apider_summarize_message.jinja2  # 达到工具次数上限且不再继续时，让模型总结进展的指令
 │   └── compress_memory.jinja2         # 记忆压缩提示词
 ├── pyproject.toml
 └── uv.lock
@@ -206,7 +207,7 @@ uv run python -m app.main -q "分析这个页面数据加载逻辑https://spa2.s
 - **短期记忆**：最近一次压缩后的完整工具结果，直接注入上下文
 - **长期记忆**：历史压缩摘要（`history_compress`），记录已确认的接口、参数与进度
 
-当短期记忆累计 token 超过 `MAX_COMPRESS_TOKEN_SIZE`（默认 10k）时，由独立的压缩模型将其摘要为结构化 JSON，既控制成本又保留可回查的证据链。
+当上下文 token 占用（LLM 返回的 input_tokens 加本轮新增的工具结果）达到 LLM 上下文窗口大小的 70% 时，由独立的压缩模型把此前的工具记录摘要为结构化 JSON，既控制成本又保留可回查的证据链。窗口大小在 `config/config.yaml` 的 `graph.llm.context_size` 中配置（默认 128000）。
 
 ### 证据分级
 

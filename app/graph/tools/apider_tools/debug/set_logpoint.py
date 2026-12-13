@@ -33,6 +33,9 @@ async def set_logpoint(
         )
         if reload:
             await browser_oper.dom.reload()
+            refresh_note = "页面已刷新，之前的 request_id/script_id 已失效，请重新调用 list_requests / list_scripts 获取新ID。"
+        else:
+            refresh_note = ""
 
         data = "\n".join([
             f"logpoint_uuid: {logpoint_uuid}",
@@ -42,7 +45,7 @@ async def set_logpoint(
         ])
         return ToolResult.ok(
             data=data,
-            summary=f"设置url:{url} 的logpoint成功。后续用 get_logpoint_data(logpoint_uuid) 读取捕获数据",
+            summary=f"设置url:{url} 的logpoint成功。{refresh_note}后续用 get_logpoint_data(logpoint_uuid) 读取捕获数据",
         )
     except Exception as e:
         return ToolResult.error(f"设置url:{url} 的logpoint失败。", str(e))

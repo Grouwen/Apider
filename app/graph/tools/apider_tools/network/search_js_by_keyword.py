@@ -105,6 +105,13 @@ async def search_js_by_keyword(
 ) -> ToolResult:
     sections: List[str] = []
     for script_id in script_id_list:
+        # 脚本失效检查（页面已导航/刷新后旧 script_id 不再可用）
+        if browser_oper.debug.is_script_stale(script_id):
+            sections.append(
+                f"=== script_id: {script_id} ===\n该script_id对应的脚本已失效（页面已刷新或跳转）。请重新调用 list_scripts 获取新script_id。"
+            )
+            continue
+
         code_with_lines = await browser_oper.debug.get_script_code_by_id(script_id)
         lines = [item["code"] for item in code_with_lines]
         js_code = "\n".join(lines)

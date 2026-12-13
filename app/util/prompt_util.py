@@ -16,8 +16,8 @@ async def load_prompt(prompt_file_name:str,**kwargs):
 
 async def load_apider_user_message_prompt(user_input:str,
                                           facts:List[str],
-                                          request_list:List[dict],
-                                          script_list:List[dict],
+                                          request_list:str,
+                                          script_list:str,
                                           history_compress:Dict[str,Any])->str:
     user_message = await load_prompt("apider_user_message.jinja2",
                                      facts=facts,

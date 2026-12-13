@@ -21,8 +21,8 @@ class ApiderState(TypedDict):
     consume_tokens:int # 记录累计消耗的总token数
     max_tool_count:int # 最大工具调用次数
 
-    tool_token:int # 工具耗费token总数，达到MAX_COMPRESS_TOKEN_SIZE进行压缩
+    tool_token:int # 当前上下文token占用估算，达到llm上下文大小(config: graph.llm.context_size)的70%时触发压缩
 
-    request_list:List[dict] # 请求列表
-    script_list:List[dict] # js脚本列表
+    request_list:str # 最近一次list_requests返回的可视化纯文本
+    script_list:str # 最近一次list_scripts返回的可视化纯文本
     facts:List[str] # 已确认的事实

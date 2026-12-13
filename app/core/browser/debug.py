@@ -18,7 +18,6 @@ class Debug:
         self.cdp.on("Runtime.consoleAPICalled", self._handle_console_api_called)
         self.cdp.on("Debugger.scriptParsed", self._handle_script)
 
-
     async def _handle_console_api_called(self, params: dict):
         args = params.get("args",[])
         if not args:
@@ -54,7 +53,7 @@ class Debug:
     async def _handle_script(self, params: dict):
         if self.is_noise(params):
             return
-        scrip = Script.from_dict(params)
+        scrip = Script.from_dict(params, navigation_epoch=self.data.navigation_epoch)
         if not scrip.url:
             scrip.url = "动态script，无url"
         self.data.scripts_list.append(scrip)
@@ -72,6 +71,17 @@ class Debug:
         获取js的列表
         """
         return self.data.scripts_list
+
+    def is_script_stale(self, script_id: str) -> bool:
+        """
+        判断脚本是否已失效（页面已导航/刷新，脚本属于旧的导航世代）
+        """
+        epoch_before_parse = self.data.navigation_epoch
+        for script in self.data.scripts_list:
+            if script.script_id == script_id:
+                return script.navigation_epoch < epoch_before_parse
+        # 未记录的脚本视为已失效（可能在导航间隙被清空）
+        return True
 
     async def get_script_code_by_id(self, script_id: str) -> List[Dict[str, Any]]:
         """

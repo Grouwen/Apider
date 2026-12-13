@@ -63,7 +63,7 @@ async def get_request_detail(
                 detail_text = _handle_request(request)
                 return ToolResult.ok(
                     data=detail_text,
-                    summary=f"获取request_id:{request_id} 请求详细信息成功。下一步优先分析initiator中的代码。initiator返回格式：script:line:column",
+                    summary=f"获取request_id:{request_id} 请求详细信息成功。下一步优先分析initiator中的代码。initiator返回格式：script_id:line:column",
                 )
 
         return ToolResult.error(

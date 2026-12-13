@@ -30,10 +30,6 @@ class ToolRegistry:
         return cls.tools.get(name)
 
     @classmethod
-    def all_schemas(cls) -> List[Dict[str, Any]]:
-        return [tool_to_schema(t) for t in cls.tools.values()]
-
-    @classmethod
     def core_schemas(cls) -> List[Dict[str, Any]]:
         """
         返回所有核心工具（11个核心逆向工具 + tool_search，共12个）的 schema

@@ -26,6 +26,14 @@ async def get_script_code(
     try:
         if max_len > MAX_SCRIPT_CODE_CHARS:
             max_len = MAX_SCRIPT_CODE_CHARS
+
+        # 脚本失效检查（页面已导航/刷新后旧 script_id 不再可用）
+        if browser_oper.debug.is_script_stale(script_id):
+            return ToolResult.error(
+                f"获取script_id:{script_id}代码失败",
+                "该script_id对应的脚本已失效（页面已刷新或跳转，旧script_id作废）。请重新调用 list_scripts 获取当前页面的新script_id，再用新script_id调用本工具。",
+            )
+
         code_with_line = await browser_oper.debug.get_script_code_by_id(script_id)
 
         parts = []

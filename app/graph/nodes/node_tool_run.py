@@ -15,17 +15,22 @@ def _update_prompt(
     tool_name_str: str,
     tool_args: Dict[str, Any],
     result: ToolResult,
-) -> Dict[str, List]:
-    updates: Dict[str, List] = {}
+) -> Dict[str, Any]:
+    """
+    返回需要写回 state 的字段：
+    - facts：本轮新增的事实，由调用方并入累计列表
+    - script_list / request_list：最近一次 list_scripts / list_requests 返回的可视化纯文本，整体覆盖
+    """
+    updates: Dict[str, Any] = {}
 
     if tool_name_str == "add_facts":
-        facts = tool_args.get("facts", [])
-        if facts:
-            updates["facts"] = facts
+        new_facts = tool_args.get("facts", [])
+        if new_facts:
+            updates["facts"] = new_facts
     elif tool_name_str == "list_scripts" and result.success and result.data:
-        updates["script_list"] = [result.data]
+        updates["script_list"] = result.data
     elif tool_name_str == "list_requests" and result.success and result.data:
-        updates["request_list"] = [result.data]
+        updates["request_list"] = result.data
 
     return updates
 
@@ -33,9 +38,8 @@ def _update_prompt(
 async def node_tool_run(state: ApiderState, runtime: Runtime[ApiderContext]):
     llm_resp = state["llm_resp"]
     tools = list(state.get("tools", []))
-    request_list = state.get("request_list", [])
-    script_list = state.get("script_list", [])
-    facts = state.get("facts", [])
+    # 复制一份，避免原地修改入参 state
+    facts = list(state.get("facts", []))
     tool_count = state.get("tool_count", 0)
     tool_registry = runtime.context["tool_registry"]
     browser_oper = runtime.context["browser_oper"]
@@ -53,14 +57,9 @@ async def node_tool_run(state: ApiderState, runtime: Runtime[ApiderContext]):
         if isinstance(t, dict)
     }
 
-    update_prompt_dict: Dict[str, List] = {
-        "facts": facts,
-        "script_list": script_list,
-        "request_list": request_list,
-    }
-
     # 调用tool
     results: List[Dict[str, ToolResult]] = []
+    state_updates: Dict[str, Any] = {}
     for call in llm_resp.tool_calls:
         tool_name_str = call["name"].strip()
         tool_args = call["args"]
@@ -101,13 +100,15 @@ async def node_tool_run(state: ApiderState, runtime: Runtime[ApiderContext]):
                     tools.append(tool_to_schema(read_tool))
                     existing_tool_names.add("read_tool_result")
 
-        # 需要写回prompt
+        # 需要写回 state / prompt
         updates = _update_prompt(tool_name_str, tool_args, result)
-        for key, val in updates.items():
-            update_prompt_dict[key].extend(val)
+        facts.extend(updates.get("facts", []))
+        state_updates.update({key: val for key, val in updates.items() if key != "facts"})
 
         results.append({call["id"]: result})
-        tool_count += 1
+        # add_facts 只是写回已确认的事实，不属于探索，不计入工具调用次数
+        if tool_name_str != "add_facts":
+            tool_count += 1
 
         # CLI 显示工具调用过程（工具名 + 结果）并写入轨迹日志
         cli_show_tool_call(tool_name_str, result)
@@ -147,5 +148,6 @@ async def node_tool_run(state: ApiderState, runtime: Runtime[ApiderContext]):
         "long_memory_context_list": final_results,
         "short_memory_context_list": final_results,
         "current_tool_result": final_results,
-        **update_prompt_dict,
+        "facts": facts,
+        **state_updates,
     }

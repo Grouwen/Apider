@@ -29,8 +29,8 @@ async def _estimate_current_context_tokens(state: ApiderState) -> int:
     user_input = state["user_input"]
     short_memory_context_list = state.get("short_memory_context_list", [])
     facts = state.get("facts", [])
-    request_list = state.get("request_list", [])
-    script_list = state.get("script_list", [])
+    request_list = state.get("request_list", "")
+    script_list = state.get("script_list", "")
     history_compress = state.get("history_compress", {})
 
     system_message = await load_prompt("apider_system_message.jinja2")

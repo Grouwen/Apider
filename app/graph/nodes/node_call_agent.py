@@ -15,7 +15,7 @@ from app.util.log_util import (
 from app.util.prompt_util import load_apider_user_message_prompt, load_prompt
 
 
-async def _invoke_llm_streaming(llm_model_with_tools, messages: list[dict]) -> tuple[AIMessage, bool]:
+async def invoke_llm_streaming(llm_model_with_tools, messages: list[dict]) -> tuple[AIMessage, bool]:
     """
     优先使用 astream 实时流式输出 LLM 回复并聚合 AIMessage；
     若被 Mock 或不支持异步迭代则回退到 ainvoke。
@@ -62,14 +62,38 @@ async def _invoke_llm_streaming(llm_model_with_tools, messages: list[dict]) -> t
     return resp, False
 
 
+async def build_agent_messages(state: ApiderState) -> list[dict]:
+    """
+    组装发给 LLM 的消息：system 提示词 + user 消息（需求、事实、脚本/请求清单、历史总结）+ 短期记忆
+    """
+    system_message = await load_prompt("apider_system_message.jinja2")
+    user_message = await load_apider_user_message_prompt(
+        user_input=state["user_input"],
+        facts=state.get("facts", []),
+        request_list=state.get("request_list", ""),
+        script_list=state.get("script_list", ""),
+        history_compress=state.get("history_compress", {}),
+    )
+    return [
+        {"role": "system", "content": system_message},
+        {"role": "user", "content": user_message},
+        *state.get("short_memory_context_list", []),
+    ]
+
+
+def count_step_tokens(resp: AIMessage) -> tuple[int, int, int]:
+    """
+    单次 LLM 调用的 token 用量：(input, output, total)
+    """
+    usage = resp.usage_metadata or {}
+    input_tokens = int(usage.get("input_tokens", 0) or 0)
+    output_tokens = int(usage.get("output_tokens", 0) or 0)
+    total_tokens = int(usage.get("total_tokens", 0) or (input_tokens + output_tokens))
+    return input_tokens, output_tokens, total_tokens
+
+
 async def node_call_agent(state: ApiderState, runtime: Runtime[ApiderContext]):
-    user_input = state["user_input"]
     tools = state["tools"]
-    short_memory_context_list = state.get("short_memory_context_list", [])
-    facts = state.get("facts", [])
-    request_list = state.get("request_list", [])
-    script_list = state.get("script_list", [])
-    history_compress = state.get("history_compress", {})
     round_tokens = state.get("round_tokens", 0)
     consume_tokens = state.get("consume_tokens", 0)
     llm_model = runtime.context["llm_model"]
@@ -78,29 +102,13 @@ async def node_call_agent(state: ApiderState, runtime: Runtime[ApiderContext]):
     llm_model_with_tools = llm_model.bind_tools(tools)
 
     # 拼接message
-    system_message = await load_prompt("apider_system_message.jinja2")
-    user_message = await load_apider_user_message_prompt(
-        user_input=user_input,
-        facts=facts,
-        request_list=request_list,
-        script_list=script_list,
-        history_compress=history_compress,
-    )
-    messages = [
-        {"role": "system", "content": system_message},
-        {"role": "user", "content": user_message},
-    ]
-    for result in short_memory_context_list:
-        messages.append(result)
+    messages = await build_agent_messages(state)
 
     # 实时流式调用 llm
-    resp, has_streamed = await _invoke_llm_streaming(llm_model_with_tools, messages)
+    resp, has_streamed = await invoke_llm_streaming(llm_model_with_tools, messages)
 
     # 统计本次 LLM 调用消耗的 token
-    usage = resp.usage_metadata or {}
-    step_input_tokens = int(usage.get("input_tokens", 0) or 0)
-    step_output_tokens = int(usage.get("output_tokens", 0) or 0)
-    step_total_tokens = int(usage.get("total_tokens", 0) or (step_input_tokens + step_output_tokens))
+    step_input_tokens, step_output_tokens, step_total_tokens = count_step_tokens(resp)
 
     round_tokens += step_total_tokens
     consume_tokens += step_total_tokens

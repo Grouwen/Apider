@@ -13,9 +13,6 @@ DEFAULT_LLM_CONTEXT_SIZE: Final[int] = 128000
 # 触发记忆压缩的上下文占用比例（70%）
 COMPRESS_CONTEXT_RATIO: Final[float] = 0.7
 
-# 兼容旧常量：默认最大触发总结的token数
-MAX_COMPRESS_TOKEN_SIZE: Final[int] = int(DEFAULT_LLM_CONTEXT_SIZE * COMPRESS_CONTEXT_RATIO)
-
 # get_script_code最大字符数
 MAX_SCRIPT_CODE_CHARS: Final[int] = 20000
 

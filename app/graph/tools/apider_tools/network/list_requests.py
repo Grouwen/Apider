@@ -1,5 +1,4 @@
-import os
-from typing import Annotated, Dict, Any
+from typing import Annotated, Dict, Any, Tuple
 from urllib.parse import urlparse
 
 from langchain_core.tools import InjectedToolArg, tool
@@ -10,25 +9,15 @@ from app.graph.tools.base import ToolResult
 from app.graph.tools.tool_registry import ToolRegistry
 
 
-def _extract_url_info(url: str) -> Dict[str, Any]:
+def _split_url(url: str) -> Tuple[str, str]:
     """
-    提取 URL 中的 target_domain 和 filename
+    拆出域名（用作分组标题）和路径 + 查询串（用作每条请求的标识）
     """
     parsed = urlparse(url)
-    target_domain = parsed.netloc
-    filename = os.path.basename(parsed.path)
-
-    if not filename:
-        path_parts = [p for p in parsed.path.split("/") if p]
-        if path_parts:
-            filename = path_parts[-1] + "/"
-        else:
-            filename = None
-
-    return {
-        "target_domain": target_domain,
-        "filename": filename,
-    }
+    target = parsed.path or "/"
+    if parsed.query:
+        target += f"?{parsed.query}"
+    return parsed.netloc, target
 
 
 @ToolRegistry.register
@@ -41,13 +30,11 @@ async def list_requests(
 
     grouped: Dict[str, Dict[str, Any]] = {}
     for request in request_list:
-        domain_and_filename = _extract_url_info(request.request.url)
-        domain = domain_and_filename["target_domain"]
-        filename = domain_and_filename["filename"]
+        domain, target = _split_url(request.request.url)
 
         group = grouped.setdefault(domain, {"count": 0, "lines": []})
         group["count"] += 1
-        line = f"  - [{request.request_id}] {request.request.method} /{filename} | time={request.timestamp}"
+        line = f"  - [{request.request_id}] {request.request.method} {target} | time={request.timestamp}"
         post_data = request.request.post_data
         if post_data:
             line += f" | post_data: {post_data[:post_data_limit]}"

@@ -19,6 +19,13 @@ async def search_function_by_ast(
     browser_oper: Annotated[BrowserOper | None, InjectedToolArg, SkipValidation] = None,
 ) -> ToolResult:
     try:
+        # 脚本失效检查（页面已导航/刷新后旧 script_id 不再可用）
+        if browser_oper.debug.is_script_stale(script_id):
+            return ToolResult.error(
+                f"在script_id:{script_id}中搜索{keyword}发生错误",
+                "该script_id对应的脚本已失效（页面已刷新或跳转，旧script_id作废）。请重新调用 list_scripts 获取当前页面的新script_id，再用新script_id调用本工具。",
+            )
+
         code_with_line_list = await browser_oper.debug.get_script_code_by_id(script_id)
         js_code = "".join(code_with_line["code"] for code_with_line in code_with_line_list)
         functions_dict = await find_functions_by_keyword(js_code, keyword)

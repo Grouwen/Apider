@@ -94,6 +94,8 @@ async def main(
         await cdp.send("Network.enable")
         await cdp.send("Debugger.enable")
         await cdp.send("Runtime.enable")
+        # Page 域用于监听整页跳转/刷新（Page.frameNavigated），以清理失效的 request_id / script_id
+        await cdp.send("Page.enable")
         browser_oper = BrowserOper(context, page, cdp)
 
         # 初始化tools（默认仅加载 11 个核心工具 + tool_search，共 12 个核心工具）
