@@ -10,7 +10,7 @@
 传统的 JS 逆向分析依赖人工在 DevTools 中反复打断点、翻调用栈、跟值，过程繁琐且高度依赖经验。Apider 将这一流程交给 LLM Agent 自主完成：
 
 1. 通过 **Chrome DevTools Protocol (CDP)** 采集网络请求、脚本源码等静态证据；
-2. 利用 **esprima AST 解析**在压缩混淆后的 JS 中精确定位目标函数；
+2. 利用 **Babel AST 解析**（Node.js）在压缩混淆后的 JS 中精确定位目标函数；
 3. 通过 **Logpoint（日志断点）与运行时 Hook** 获取闭包变量、函数输入输出等动态证据；
 4. 基于「已观察 / 推测 / 已验证」三级证据分级，输出可回查、可复现的分析结论。
 
@@ -26,7 +26,7 @@ Agent 会自主规划分析路径，调用工具收集证据，最终给出接�
 
 - **ReAct 式 Agent 架构**：基于 LangGraph 状态图实现 `LLM 决策 → 工具执行 → 证据回传 → 再决策` 的循环，支持 interrupt 人机交互（达到工具次数上限时可确认追加，或让模型总结当前进展后结束）
 - **静态 + 动态结合的分析工具链**：封装 CDP Network / Debugger / Runtime 三大域，提供 15+ 个分析工具
-- **AST 函数级定位**：基于 esprima 解析 JS 语法树，按关键词定位函数源码与行列号，避免全文读取大 bundle
+- **AST 函数级定位**：基于 Babel（Node.js）解析 JS 语法树，按关键词定位函数源码与行列号，避免全文读取大 bundle
 - **长短记忆 + 上下文压缩**：上下文 token 占用达到 LLM 上下文窗口的 70% 时触发 LLM 摘要压缩，支撑 30+ 轮长链路分析不爆上下文
 - **证据分级 Prompt 工程**：System Prompt 强制区分「已观察 / 推测 / 已验证」，杜绝模型把猜测写成事实
 - **噪声过滤**：内置请求噪声匹配规则（埋点上报、静态资源、第三方统计域名等），让 Agent 聚焦业务请求
@@ -92,7 +92,7 @@ Agent 会自主规划分析路径，调用工具收集证据，最终给出接�
 |---|---|---|
 | network | `get_cookie` | 获取浏览器 Cookie（支持按域名过滤） |
 | network | `get_script_detail` | 查看脚本元信息 |
-| normal | `search_function_by_ast` | 基于 esprima AST 按关键词定位函数（名称、源码、行列号） |
+| normal | `search_function_by_ast` | 基于 Babel AST 按关键词定位函数（名称、源码、行列号） |
 | normal | `read_tool_result` | 分段或按关键词读取 `agent_space/` 下的大结果落盘文件 |
 | debug | `set_logpoint` | 在指定源码位置设置日志断点 |
 | debug | `get_logpoint_data` | 读取日志断点捕获的数据 |
@@ -104,6 +104,7 @@ Agent 会自主规划分析路径，调用工具收集证据，最终给出接�
 
 - Python >= 3.12
 - [uv](https://docs.astral.sh/uv/)（推荐）或 pip
+- Node.js 22.18+ 或 24.11+，以及 npm（仅 `search_function_by_ast` 工具需要，用于解析 JS AST）
 
 ### 安装
 
@@ -113,6 +114,9 @@ cd apider
 
 # 安装依赖
 uv sync
+
+# 安装 JS AST 解析依赖（search_function_by_ast 工具需要）
+cd js_ast && npm install && cd ..
 
 # 安装浏览器
 uv run playwright install chromium
@@ -189,6 +193,7 @@ uv run python -m app.main -q "分析这个页面数据加载逻辑https://spa2.s
 │   │   └── tools/                 # 工具注册表与 15+ 分析工具
 │   ├── infrastructure/            # 浏览器与 LLM 初始化
 │   └── util/                      # AST、提示词、token 计数等工具函数
+├── js_ast/                        # JS AST 解析脚本及其 Node 依赖（search_function_by_ast 使用）
 ├── prompts/                       # Jinja2 提示词模板
 │   ├── apider_system_message.jinja2   # 系统提示词（分析方法论 + 证据分级）
 │   ├── apider_user_message.jinja2

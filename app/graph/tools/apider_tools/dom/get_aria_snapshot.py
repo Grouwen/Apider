@@ -15,7 +15,6 @@ from app.graph.tools.tool_registry import ToolRegistry
 )
 async def get_aria_snapshot(
     only_interaction: Annotated[bool, Field(description="是否只保留可交互的元素，默认True，强烈建议为True")] = True,
-    yaml_schema: Annotated[bool, Field(description="是否使用yaml格式化输出，默认True，强烈建议为True，只有返回error格式化错误再改为False")] = True,
     browser_oper: Annotated[BrowserOper | None, InjectedToolArg, SkipValidation] = None,
 ) -> ToolResult:
     try:

@@ -1,132 +1,78 @@
 import asyncio
-import esprima
+import json
+import shutil
+from pathlib import Path
+from typing import Any, Dict, List, Tuple
 
-FUNC_TYPES = ('FunctionDeclaration',
-              'FunctionExpression',
-              'ArrowFunctionExpression')
-
-
-def iter_nodes(node):
-    if isinstance(node, dict):
-        yield node
-        for v in node.values():
-            yield from iter_nodes(v)
-    elif isinstance(node, list):
-        for item in node:
-            yield from iter_nodes(item)
+# JS AST 解析脚本（Node + Babel），依赖见 js_ast/package.json
+_AST_SCRIPT = Path(__file__).resolve().parents[2] / "js_ast" / "ast_search.js"
+_PARSE_TIMEOUT = 60
 
 
-def node_text(node):
-    t = node.get('type')
-    if t == 'Identifier':
-        return node.get('name') or ''
-    if t == 'Literal':
-        if node.get('raw') is not None:
-            return node['raw']
-        v = node.get('value')
-        return '' if v is None else str(v)
-    if t == 'TemplateElement':
-        v = node.get('value') or {}
-        return (v.get('cooked') or '') + (v.get('raw') or '')
-    return ''
+class AstParseError(Exception):
+    """AST 解析无法进行（环境缺失或解析脚本出错），str(e) 是给调用方看的处理说明"""
 
 
-def collect_functions(tree):
-    funcs, names = {}, {}
-    for n in iter_nodes(tree):
-        t = n.get('type')
-        if t in FUNC_TYPES:
-            funcs[tuple(n['range'])] = n
-            if n.get('id'):
-                names[tuple(n['range'])] = n['id']['name']
-        elif t in ('Property', 'MethodDefinition'):
-            val = n.get('value') or {}
-            if val.get('type') in FUNC_TYPES:
-                key = n.get('key') or {}
-                names[tuple(val['range'])] = key.get('name') or str(key.get('value'))
-        elif t == 'VariableDeclarator':
-            init = n.get('init') or {}
-            if init.get('type') in FUNC_TYPES and n.get('id'):
-                names[tuple(init['range'])] = n['id']['name']
-        elif t == 'AssignmentExpression':
-            right, left = n.get('right') or {}, n.get('left') or {}
-            if right.get('type') in FUNC_TYPES:
-                name = left.get('name') \
-                       or (left.get('property') or {}).get('name') \
-                       or str((left.get('property') or {}).get('value') or '')
-                if name:
-                    names[tuple(right['range'])] = name
-    return funcs, names
+async def _run_node_search(code: str, keyword: str) -> Dict[str, Any]:
+    node = shutil.which("node")
+    if node is None:
+        raise AstParseError(
+            "未找到 Node.js，无法解析 JS。请先安装 Node.js（https://nodejs.org），并确认 node 命令在 PATH 中"
+        )
+    try:
+        proc = await asyncio.create_subprocess_exec(
+            node,
+            str(_AST_SCRIPT),
+            stdin=asyncio.subprocess.PIPE,
+            stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.PIPE,
+        )
+    except OSError as e:
+        raise AstParseError(f"启动 Node.js 失败：{e}") from e
+
+    # 源码可能有几 MB，超过 Windows 命令行长度上限，所以经标准输入传给脚本
+    payload = json.dumps({"keyword": keyword, "code": code}, ensure_ascii=True).encode("ascii")
+    try:
+        stdout, stderr = await asyncio.wait_for(proc.communicate(payload), timeout=_PARSE_TIMEOUT)
+    except TimeoutError:
+        proc.kill()
+        await proc.wait()
+        raise AstParseError(f"解析 JS 超时（超过 {_PARSE_TIMEOUT} 秒），脚本可能过大") from None
+
+    try:
+        result = json.loads(stdout.decode("utf-8", errors="replace"))
+    except ValueError:
+        detail = stderr.decode("utf-8", errors="replace").strip()[:300] or "没有任何输出"
+        raise AstParseError(f"AST 解析脚本异常退出（exit={proc.returncode}）：{detail}") from None
+
+    if result.get("missing_dependency"):
+        raise AstParseError("缺少 JS AST 解析依赖（@babel/parser）。请在项目的 js_ast 目录下执行 npm install")
+    if result.get("fatal"):
+        raise AstParseError(f"JS 解析失败：{result['fatal']}。可改用 search_js_by_keyword 按文本搜索")
+    return result
 
 
-# ---------- 同步核心:纯 CPU 计算,保持同步 ----------
-def _find_sync(code, keyword):
-    tree = esprima.parseScript(code, {'range': True, 'loc': True,'tolerant': True}).toDict()
-    funcs, names = collect_functions(tree)
+async def find_functions_by_keyword(code: str, keyword: str) -> Tuple[List[Dict[str, Any]], List[str]]:
+    """在 JS 源码中找出函数名或函数体内含关键词的函数（取最内层函数）
 
-    def make_hit(f):
-        s, e = f['range']
-        return {'name': names.get((s, e), '<anonymous>'),
-                'line': f['loc']['start']['line'], # 1 起始
-                'column': f['loc']['start']['column'],
-                'range': (s, e),
-                'source': code[s:e]}
+    返回 (函数列表, 解析时记录的语法错误)；每个函数含 name、line（1 起始）、column（0 起始）、source
+    """
+    result = await _run_node_search(code, keyword)
 
-    hits, stack = {}, []
+    # Babel 的偏移量按 UTF-16 码元计数，str 按码点计数：增补平面字符（如 emoji）占 2 个码元但只占 1 个下标，
+    # 不换算的话它后面的函数会被切错位。纯 BMP 字符时两者相等，无需换算
+    utf16 = code.encode("utf-16-le", errors="surrogatepass")
+    needs_convert = len(utf16) != 2 * len(code)
 
-    def walk(node):
-        if isinstance(node, dict):
-            is_func = node.get('type') in FUNC_TYPES
-            if is_func:
-                stack.append(node)
-            if stack and keyword in node_text(node):
-                rng = tuple(stack[-1]['range'])
-                hits.setdefault(rng, make_hit(stack[-1]))
-            for v in node.values():
-                walk(v)
-            if is_func:
-                stack.pop()
-        elif isinstance(node, list):
-            for item in node:
-                walk(item)
+    def to_index(utf16_pos: int) -> int:
+        return len(utf16[: utf16_pos * 2].decode("utf-16-le", errors="surrogatepass"))
 
-    walk(tree)
-
-    for rng, fname in names.items():
-        if keyword in fname and rng not in hits:
-            hits[rng] = make_hit(funcs[rng])
-
-    return list(hits.values())
-
-def _list_all_sync(code):
-    tree = esprima.parseScript(
-        code, {'range': True, 'loc': True, 'tolerant': True}
-    ).toDict()
-    funcs, names = collect_functions(tree)
-
-    results = []
-    for rng, f in funcs.items():
-        s, e = rng
-        results.append({
-            'name': names.get(rng, '<anonymous>'),
-            'line': f['loc']['start']['line'],
-            'column': f['loc']['start']['column'],
-            'range': (s, e),
-            # 'source': code[s:e],
-        })
-    # 按出现位置排序,可读性更好
-    results.sort(key=lambda x: x['range'][0])
-    return results
-
-
-# ---------- 异步封装 ----------
-async def find_functions_by_keyword(code, keyword):
-    """单个 JS 源码的异步查找(解析在线程池中跑,不阻塞事件循环)"""
-    return await asyncio.to_thread(_find_sync, code, keyword)
-
-async def list_functions(code, name_pattern=None):
-    """列出所有函数;name_pattern 给定时按子串过滤名字"""
-    funcs = await asyncio.to_thread(_list_all_sync, code)
-    if name_pattern:
-        funcs = [f for f in funcs if name_pattern in f['name']]
-    return funcs
+    functions = []
+    for hit in result.get("hits", []):
+        start, end = hit["start"], hit["end"]
+        if needs_convert:
+            start, end = to_index(start), to_index(end)
+        functions.append(
+            {"name": hit["name"], "line": hit["line"], "column": hit["column"], "source": code[start:end]}
+        )
+    return functions, result.get("errors", [])

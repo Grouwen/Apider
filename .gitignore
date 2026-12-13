@@ -171,3 +171,6 @@ logs/
 agent_space/
 
 .zcode
+
+# JS AST 解析依赖（在 js_ast/ 下执行 npm install 生成）
+js_ast/node_modules/

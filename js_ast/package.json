@@ -1,0 +1,8 @@
+{
+  "name": "apider-js-ast",
+  "private": true,
+  "description": "Apider 的 JS AST 解析脚本依赖（search_function_by_ast 工具使用）",
+  "dependencies": {
+    "@babel/parser": "^8.1.7"
+  }
+}
