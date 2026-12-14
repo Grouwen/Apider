@@ -32,7 +32,7 @@ class ToolRegistry:
     @classmethod
     def core_schemas(cls) -> List[Dict[str, Any]]:
         """
-        返回所有核心工具（11个核心逆向工具 + tool_search + ask_user，共13个）的 schema
+        返回所有核心工具（11个核心逆向工具 + tool_search + ask_user + read_skill，共14个）的 schema
         """
         return [tool_to_schema(t) for t in cls.tools.values() if is_core_tool(t)]
 

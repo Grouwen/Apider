@@ -7,9 +7,9 @@ from app.graph.apider_context import ApiderContext
 from app.graph.apider_state import ApiderState
 from app.util.log_util import cli_show_compress_start, log_trajectory
 from app.util.prompt_util import (
+    load_apider_system_message_prompt,
     load_apider_user_message_prompt,
     load_compress_memory_prompt,
-    load_prompt,
 )
 from app.util.token_count_util import count_message_tokens
 
@@ -33,7 +33,7 @@ async def _estimate_current_context_tokens(state: ApiderState) -> int:
     script_list = state.get("script_list", "")
     history_compress = state.get("history_compress", {})
 
-    system_message = await load_prompt("apider_system_message.jinja2")
+    system_message = await load_apider_system_message_prompt()
     user_message = await load_apider_user_message_prompt(
         user_input=user_input,
         facts=facts,

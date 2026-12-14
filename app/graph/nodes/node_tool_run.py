@@ -126,8 +126,9 @@ async def node_tool_run(state: ApiderState, runtime: Runtime[ApiderContext]):
         state_updates.update({key: val for key, val in updates.items() if key != "facts"})
 
         results.append({call["id"]: result})
-        # add_facts 只是写回已确认的事实，ask_user 是向用户提问，都不属于探索，不计入工具调用次数
-        if tool_name_str not in ("add_facts", "ask_user"):
+        # add_facts 是写回已确认的事实，ask_user 是向用户提问，read_skill 是读技能文档，
+        # 都不属于探索，不计入工具调用次数
+        if tool_name_str not in ("add_facts", "ask_user", "read_skill"):
             tool_count += 1
 
         # CLI 显示工具调用过程（工具名 + 结果）并写入轨迹日志

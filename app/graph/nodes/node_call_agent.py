@@ -12,7 +12,7 @@ from app.util.log_util import (
     cli_stream_chunk,
     log_trajectory,
 )
-from app.util.prompt_util import load_apider_user_message_prompt, load_prompt
+from app.util.prompt_util import load_apider_system_message_prompt, load_apider_user_message_prompt
 
 
 async def invoke_llm_streaming(llm_model_with_tools, messages: list[dict]) -> tuple[AIMessage, bool]:
@@ -66,7 +66,7 @@ async def build_agent_messages(state: ApiderState) -> list[dict]:
     """
     组装发给 LLM 的消息：system 提示词 + user 消息（需求、事实、脚本/请求清单、历史总结）+ 短期记忆
     """
-    system_message = await load_prompt("apider_system_message.jinja2")
+    system_message = await load_apider_system_message_prompt()
     user_message = await load_apider_user_message_prompt(
         user_input=state["user_input"],
         facts=state.get("facts", []),

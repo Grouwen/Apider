@@ -166,9 +166,11 @@ app/test/
 
 app/main-me.py
 
-logs/
+logs/*
+!logs/.gitkeep
 
-agent_space/
+agent_space/*
+!agent_space/.gitkeep
 
 .zcode
 

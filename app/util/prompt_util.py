@@ -5,6 +5,7 @@ import aiofiles
 from langchain_core.prompts import PromptTemplate
 
 from app.common.constants import PROMPT_FILE_PATH
+from app.util.skill_util import build_skill_index_text
 
 async def load_prompt(prompt_file_name:str,**kwargs):
     async with aiofiles.open(PROMPT_FILE_PATH / prompt_file_name, mode="r", encoding="utf-8") as f:
@@ -12,6 +13,11 @@ async def load_prompt(prompt_file_name:str,**kwargs):
 
     template = PromptTemplate.from_template(prompt_content, template_format="jinja2",)
     return template.format(**kwargs)
+
+
+async def load_apider_system_message_prompt() -> str:
+    """系统提示词 = 模板 + skills/ 目录生成的技能索引（调用方：node_call_agent / node_compress_memory）"""
+    return await load_prompt("apider_system_message.jinja2", skill_index=build_skill_index_text())
 
 
 async def load_apider_user_message_prompt(user_input:str,

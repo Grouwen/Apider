@@ -61,6 +61,9 @@ LOG_DIR_PATH: Final[Path] = Path(__file__).parents[2] / "logs"
 # 大结果落盘目录（根目录 agent_space/）
 AGENT_SPACE_DIR_PATH: Final[Path] = Path(__file__).parents[2] / "agent_space"
 
+# 技能目录（根目录 skills/，read_skill 只允许读该目录下的 .md）
+SKILLS_DIR_PATH: Final[Path] = Path(__file__).parents[2] / "skills"
+
 # 工具返回结果触发落盘的默认最大字符数
 DEFAULT_MAX_TOOL_RESULT_CHARS: Final[int] = 8000
 

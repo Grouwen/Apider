@@ -29,6 +29,7 @@ Agent 会自主规划分析路径，调用工具收集证据，最终给出接�
 - **AST 函数级定位**：基于 Babel（Node.js）解析 JS 语法树，按关键词定位函数源码与行列号，避免全文读取大 bundle；`deobfuscate_js` 可把压缩成一行的脚本可读化（格式化、常量折叠、字面量还原）
 - **长短记忆 + 上下文压缩**：上下文 token 占用达到 LLM 上下文窗口的 70% 时触发 LLM 摘要压缩，支撑 30+ 轮长链路分析不爆上下文
 - **证据分级 Prompt 工程**：System Prompt 强制区分「已观察 / 推测 / 已验证」，杜绝模型把猜测写成事实
+- **技能渐进披露**：完整分析方法论放在 `skills/` 下的 Markdown 技能文档里（agent-skill 结构），系统提示词只保留索引与速览，Agent 按阶段用 `read_skill` 按需读取，降低常驻 token 占用
 - **噪声过滤**：内置请求噪声匹配规则（埋点上报、静态资源、第三方统计域名等），让 Agent 聚焦业务请求
 
 ## 系统架构
@@ -67,9 +68,9 @@ Agent 会自主规划分析路径，调用工具收集证据，最终给出接�
 
 ## 工具列表
 
-默认向 LLM 绑定 **13 个核心工具（11 个核心分析工具 + `tool_search` + `ask_user`）**，其余扩展工具可通过 `tool_search`（基于 OpenAI 兼容格式的 Embedding 模型向量检索）按需检索并动态挂载：
+默认向 LLM 绑定 **14 个核心工具（11 个核心分析工具 + `tool_search` + `ask_user` + `read_skill`）**，其余扩展工具可通过 `tool_search`（基于 OpenAI 兼容格式的 Embedding 模型向量检索）按需检索并动态挂载：
 
-### 核心工具（默认加载，共 13 个）
+### 核心工具（默认加载，共 14 个）
 
 | 分类 | 工具 | 说明 |
 |---|---|---|
@@ -86,6 +87,7 @@ Agent 会自主规划分析路径，调用工具收集证据，最终给出接�
 | normal | `add_facts` | 记录已验证的关键事实与突破 |
 | normal | `tool_search` | 基于 Embedding 向量检索并动态挂载扩展工具 |
 | normal | `ask_user` | 向用户提问并等待回答（暂停图并保存 checkpoint，回答后恢复） |
+| normal | `read_skill` | 读取 `skills/` 目录下的技能文档（只允许读 .md） |
 
 ### 扩展工具（通过 `tool_search` 检索挂载）
 
@@ -197,10 +199,12 @@ uv run python -m app.main -q "分析这个页面数据加载逻辑https://spa2.s
 │   └── util/                      # AST、提示词、token 计数等工具函数
 ├── js_ast/                        # JS AST 解析脚本及其 Node 依赖（search_function_by_ast、deobfuscate_js 使用）
 ├── prompts/                       # Jinja2 提示词模板
-│   ├── apider_system_message.jinja2   # 系统提示词（分析方法论 + 证据分级）
+│   ├── apider_system_message.jinja2   # 系统提示词（工具使用 + 技能索引 + 核心原则速览）
 │   ├── apider_user_message.jinja2
 │   ├── apider_summarize_message.jinja2  # 达到工具次数上限且不再继续时，让模型总结进展的指令
 │   └── compress_memory.jinja2         # 记忆压缩提示词
+├── skills/                        # Agent 技能（每个子目录一个技能，入口 SKILL.md + references/ 详细文档）
+│   └── web-api-reverse/           # Web 接口逆向方法论（系统提示词只留索引，正文按需 read_skill 读取）
 ├── pyproject.toml
 └── uv.lock
 ```
