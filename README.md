@@ -85,7 +85,7 @@ Agent 会自主规划分析路径，调用工具收集证据，最终给出接�
 | runtime | `get_hook_data` | 读取 Hook 捕获的输入输出 |
 | runtime | `execute_js` | 在页面上下文执行 JS（用于只读查询与计算验证） |
 | normal | `add_facts` | 记录已验证的关键事实与突破 |
-| normal | `tool_search` | 基于 Embedding 向量检索并动态挂载扩展工具 |
+| normal | `tool_search` | 基于 Embedding 向量检索并动态挂载扩展工具（挂载的扩展工具保留 3 轮用户提问，超期自动卸载；`read_tool_result` 不受此限制） |
 | normal | `ask_user` | 向用户提问并等待回答（暂停图并保存 checkpoint，回答后恢复） |
 | normal | `read_skill` | 读取 `skills/` 目录下的技能文档（只允许读 .md） |
 

@@ -69,3 +69,6 @@ DEFAULT_MAX_TOOL_RESULT_CHARS: Final[int] = 8000
 
 # read_tool_result 单次读取最大字符数
 MAX_READ_TOOL_RESULT_CHARS: Final[int] = 12000
+
+# tool_search 挂载的扩展工具保留的轮数（按新的用户提问计，超过后自动卸载）
+EXTENDED_TOOL_KEEP_TURNS: Final[int] = 3

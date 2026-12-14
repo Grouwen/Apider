@@ -4,7 +4,7 @@ from typing import List, Dict, Any
 from langgraph.errors import GraphInterrupt
 from langgraph.runtime import Runtime
 
-from app.common.constants import DEFAULT_MAX_TOOL_RESULT_CHARS
+from app.common.constants import DEFAULT_MAX_TOOL_RESULT_CHARS, EXTENDED_TOOL_KEEP_TURNS
 from app.graph.apider_context import ApiderContext
 from app.graph.apider_state import ApiderState
 from app.graph.tools.base import ToolResult, tool_to_schema
@@ -42,6 +42,8 @@ async def node_tool_run(state: ApiderState, runtime: Runtime[ApiderContext]):
     # 复制一份，避免原地修改入参 state
     facts = list(state.get("facts", []))
     tool_count = state.get("tool_count", 0)
+    turn_number = state.get("turn_number", 1)
+    mounted_tools = dict(state.get("mounted_tools", {}))
     tool_registry = runtime.context["tool_registry"]
     browser_oper = runtime.context["browser_oper"]
     embedding_model = runtime.context.get("embedding_model")
@@ -51,6 +53,18 @@ async def node_tool_run(state: ApiderState, runtime: Runtime[ApiderContext]):
         if user_config
         else DEFAULT_MAX_TOOL_RESULT_CHARS
     )
+
+    # 卸载超过保留轮数的扩展工具（按挂载时的用户提问轮次计算）
+    # read_tool_result 是落盘结果的读取通道，落盘文件在整个会话都有效，不随轮次卸载
+    expired = [
+        name for name, mounted_turn in mounted_tools.items()
+        if name != "read_tool_result" and turn_number - mounted_turn >= EXTENDED_TOOL_KEEP_TURNS
+    ]
+    if expired:
+        tools = [t for t in tools if t.get("function", {}).get("name") not in expired]
+        for name in expired:
+            mounted_tools.pop(name, None)
+        log_trajectory("EXTENDED_TOOLS_UNMOUNTED", turn_number=turn_number, unmounted_tools=expired)
 
     existing_tool_names = {
         t.get("function", {}).get("name")
@@ -93,7 +107,8 @@ async def node_tool_run(state: ApiderState, runtime: Runtime[ApiderContext]):
                     invoke_args["embedding_model"] = embedding_model
                 result: ToolResult = await tool.ainvoke(invoke_args)
 
-                # 若为 tool_search，将检索到的扩展工具 schema 动态挂载到 state["tools"]
+                # 若为 tool_search，将检索到的扩展工具 schema 动态挂载到 state["tools"]，
+                # 并记录挂载轮次（供到期卸载；同一工具重复检索时刷新轮次）
                 if tool_name_str == "tool_search" and result.success:
                     mounted_schemas = (result.extra or {}).get("mounted_schemas") or []
                     for schema in mounted_schemas:
@@ -101,6 +116,8 @@ async def node_tool_run(state: ApiderState, runtime: Runtime[ApiderContext]):
                         if schema and matched_name and matched_name not in existing_tool_names:
                             tools.append(schema)
                             existing_tool_names.add(matched_name)
+                        if schema and matched_name:
+                            mounted_tools[matched_name] = turn_number
             except Exception as e:
                 result = ToolResult.error(f"调用工具{call['name']}出现错误", str(e))
 
@@ -119,6 +136,7 @@ async def node_tool_run(state: ApiderState, runtime: Runtime[ApiderContext]):
                 if read_tool is not None:
                     tools.append(tool_to_schema(read_tool))
                     existing_tool_names.add("read_tool_result")
+                    mounted_tools["read_tool_result"] = turn_number
 
         # 需要写回 state / prompt
         updates = _update_prompt(tool_name_str, tool_args, result)
@@ -166,6 +184,7 @@ async def node_tool_run(state: ApiderState, runtime: Runtime[ApiderContext]):
     return {
         "tools": tools,
         "tool_count": tool_count,
+        "mounted_tools": mounted_tools,
         "long_memory_context_list": final_results,
         "short_memory_context_list": final_results,
         "current_tool_result": final_results,

@@ -29,15 +29,19 @@ async def _run_turn(
     user_input: str,
     apider_context: ApiderContext,
     config: dict,
+    turn_number: int,
     initial_tools: Optional[list[dict]] = None,
 ) -> dict:
     """
     执行单轮用户对话（包含多步工具调用与中断恢复）
     """
-    log_trajectory("USER_TURN_START", user_input=user_input)
+    log_trajectory("USER_TURN_START", user_input=user_input, turn_number=turn_number)
     turn_state: ApiderState = {
         "user_input": user_input,
         "round_tokens": 0,
+        # 每个新用户提问轮次 +1，扩展工具按 (turn_number - 挂载轮次) 到期卸载
+        "turn_number": turn_number,
+        "mounted_tools": {},
     }
     if initial_tools is not None:
         turn_state["tools"] = initial_tools
@@ -119,15 +123,18 @@ async def main(
         thread_id = str(uuid.uuid4())
         config = {"configurable": {"thread_id": thread_id}}
         is_first_turn = True
+        turn_number = 0  # 用户提问轮次，每次 _run_turn 前 +1
 
         cli_output(f"[Apider] 已启动（轨迹日志: {log_file}）")
 
         # 若命令行传入了初始问题，先执行该轮
         if user_input and user_input.strip():
+            turn_number += 1
             await _run_turn(
                 user_input=user_input.strip(),
                 apider_context=apider_context,
                 config=config,
+                turn_number=turn_number,
                 initial_tools=tools,
             )
             is_first_turn = False
@@ -150,10 +157,12 @@ async def main(
                 cli_output("[Apider] 会话结束。")
                 break
 
+            turn_number += 1
             await _run_turn(
                 user_input=query,
                 apider_context=apider_context,
                 config=config,
+                turn_number=turn_number,
                 initial_tools=tools if is_first_turn else None,
             )
             is_first_turn = False

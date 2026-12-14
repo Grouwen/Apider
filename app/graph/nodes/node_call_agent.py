@@ -101,6 +101,10 @@ async def node_call_agent(state: ApiderState, runtime: Runtime[ApiderContext]):
     # 装载tool
     llm_model_with_tools = llm_model.bind_tools(tools)
 
+    # 本节点在同一次用户提问里会被多次进入（每次工具调用后循环回来）。
+    # turn_number 的递增发生在 main.py（每个新用户提问时），这里只读取
+    turn_number = state.get("turn_number", 1)
+
     # 拼接message
     messages = await build_agent_messages(state)
 
@@ -140,4 +144,5 @@ async def node_call_agent(state: ApiderState, runtime: Runtime[ApiderContext]):
         "llm_resp": resp,
         "round_tokens": round_tokens,
         "consume_tokens": consume_tokens,
+        "turn_number": turn_number,
     }
