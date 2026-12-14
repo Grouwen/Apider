@@ -121,6 +121,26 @@ class Debug:
         self.data.logpoint_list.append({
             logpoint_uuid:logpoint
         })
+        return logpoint
+
+    async def set_logpoint_by_id(self,logpoint_uuid:str,
+                                 script_id:str,
+                                 line_number:int,column_number:int,
+                                 condition:str):
+        """
+        按 script_id 设置 logpoint，用于没有 url 的动态脚本。不暂停程序打印变量
+        :param script_id: 脚本的 script_id。页面刷新或跳转后 script_id 失效，这种断点不会保留
+        :return:
+        """
+        point_data = {
+            "location": {"scriptId": script_id,"lineNumber": line_number,"columnNumber": column_number},
+            "condition": f"console.log({condition}),false"
+        }
+        logpoint = await self.cdp.send("Debugger.setBreakpoint",point_data)
+        self.data.logpoint_list.append({
+            logpoint_uuid:logpoint
+        })
+        return logpoint
 
     async def get_logpoint_data_by_uuid(self,logpoint_uuid:str)->List[LogPointData]:
         return self.data.console_list.get(logpoint_uuid,[])

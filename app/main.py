@@ -46,7 +46,12 @@ async def _run_turn(
 
     while "__interrupt__" in result:
         graph_message = result["__interrupt__"][0].value["message"]
-        resume_input = await asyncio.to_thread(input, graph_message + "\n> ")
+        try:
+            resume_input = await asyncio.to_thread(input, graph_message + "\n> ")
+        except EOFError:
+            # 标准输入已关闭（如管道、后台运行），读不到回答：按“未回答”恢复，由图决定后续
+            cli_output("[Apider] 读不到交互输入，按“未回答”继续。")
+            resume_input = ""
         log_trajectory("USER_INTERRUPT_RESUME", resume_input=resume_input)
         result = await apider_app.ainvoke(
             Command(resume=resume_input),
@@ -98,7 +103,7 @@ async def main(
         await cdp.send("Page.enable")
         browser_oper = BrowserOper(context, page, cdp)
 
-        # 初始化tools（默认仅加载 11 个核心工具 + tool_search，共 12 个核心工具）
+        # 初始化tools（默认加载 11 个核心工具 + tool_search + ask_user，共 13 个核心工具）
         tool_registry = ToolRegistry()
         tools = tool_registry.core_schemas()
 

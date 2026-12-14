@@ -15,7 +15,8 @@ from app.infrastructure.embedding_model import init_embedding_model
     "tool_search",
     description=(
         "检索并解锁非核心扩展工具。当默认的11个核心工具无法满足当前需求时（例如：需要获取页面可访问性树/点击元素/输入文本/滚动页面、"
-        "获取浏览器Cookie、通过AST按关键词搜索JS函数、查看JS脚本元信息详情、设置Logpoint日志断点或获取断点数据、"
+        "获取浏览器Cookie、通过AST按关键词搜索JS函数、把压缩成一行的JS可读化（格式化、常量折叠）、查看JS脚本元信息详情、"
+        "设置Logpoint日志断点或获取断点数据、"
         "读取 agent_space/ 下落盘的大结果文件），"
         "调用此工具传入自然语言描述或关键词，检索匹配的扩展工具并自动挂载到当前会话中供后续调用。"
     ),

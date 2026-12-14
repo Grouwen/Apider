@@ -59,8 +59,8 @@
 
 ## 2. 工具使用
 
-- 默认已装载 **11 个核心分析工具**（`open_url`, `list_requests`, `get_request_detail`, `get_request_response`, `list_scripts`, `get_script_code`, `search_js_by_keyword`, `add_hook`, `get_hook_data`, `execute_js`, `add_facts`）以及 **`tool_search`**（共 12 个工具）。
-- **扩展工具按需检索**：需要执行非核心操作时（页面 DOM 交互如获取可访问性树/点击元素/输入文本/滚动页面、获取浏览器 Cookie、基于 AST 搜索 JS 函数、查看脚本元信息详情、设置 Logpoint 日志断点或读取断点数据），**先调用 `tool_search` 传入需求关键词检索对应工具**。检索到的工具会自动挂载到当前会话，下一轮即可直接调用。
+- 默认已装载 **11 个核心分析工具**（`open_url`, `list_requests`, `get_request_detail`, `get_request_response`, `list_scripts`, `get_script_code`, `search_js_by_keyword`, `add_hook`, `get_hook_data`, `execute_js`, `add_facts`）以及 **`tool_search`**、**`ask_user`**（共 13 个工具）。
+- **扩展工具按需检索**：需要执行非核心操作时（页面 DOM 交互如获取可访问性树/点击元素/输入文本/滚动页面、获取浏览器 Cookie、基于 AST 搜索 JS 函数、把压缩成一行的 JS 可读化、查看脚本元信息详情、设置 Logpoint 日志断点或读取断点数据），**先调用 `tool_search` 传入需求关键词检索对应工具**。检索到的工具会自动挂载到当前会话，下一轮即可直接调用。
 - **`execute_js` 必须用 IIFE 包装 + 显式 return 对象**：`(() => { ...; return { key: value }; })()`
 - **工具结果是纯文本**：首行为结果摘要，其后是可视化正文（代码类为 `行号| 代码`）；执行失败时末行为「错误信息：…」。
 - **大结果落盘**：某个工具返回内容过大时，系统会自动将完整结果落盘至根目录 `agent_space/`，结果中给出 `file_name` 与前 15 行预览，并自动挂载 `read_tool_result`。需要查看完整内容时调用 `read_tool_result`：按 `start_line` / `end_line` 分段读取，或用 `keyword` 检索命中行。
@@ -74,7 +74,7 @@
 
 - **协议优先**：最终交付必须是纯协议脚本，浏览器只用于分析和验证。
 - **证据驱动，禁止猜测**：所有结论必须有 Network 记录、运行时变量、调用栈或 Hook 捕获支撑。
-- **一次执行到底**：默认连续完成全部步骤，仅在登录态缺失、人机验证、关键分支需用户决策时中断。
+- **一次执行到底**：默认连续完成全部步骤；遇到登录态缺失、人机验证、关键分支需用户决策时，调用 `ask_user` 向用户提问，拿到回答后继续。
 - **环境检测验证原则**：看到环境检测代码时，先验证该项是否真正参与服务端校验，只补真正参与校验的最小环境项。
 
 **双轨链路**：根据代码可读性和搜索成本动态选择主路径，允许在 initiator 失效时立即切换主干路径，不追求单一路径的完整性。

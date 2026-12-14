@@ -5,6 +5,7 @@
 'use strict';
 
 const fs = require('fs');
+const { parseCode } = require('./parse_code');
 
 function output(obj) {
   process.stdout.write(JSON.stringify(obj));
@@ -145,12 +146,7 @@ function main() {
 
   let ast;
   try {
-    ast = parser.parse(String(input.code == null ? '' : input.code), {
-      sourceType: 'unambiguous', // 自动区分 script / module
-      errorRecovery: true, // 有语法错误也尽量解析，错误收集在 ast.errors
-      allowAwaitOutsideFunction: true,
-      allowReturnOutsideFunction: true,
-    });
+    ast = parseCode(parser, String(input.code == null ? '' : input.code));
   } catch (e) {
     output({ fatal: String((e && e.message) || e) });
     return;

@@ -1,6 +1,7 @@
 from dataclasses import asdict
 from typing import List, Dict, Any
 
+from langgraph.errors import GraphInterrupt
 from langgraph.runtime import Runtime
 
 from app.common.constants import DEFAULT_MAX_TOOL_RESULT_CHARS
@@ -57,32 +58,51 @@ async def node_tool_run(state: ApiderState, runtime: Runtime[ApiderContext]):
         if isinstance(t, dict)
     }
 
+    # ask_user 要先于其它工具处理：它通过 interrupt 暂停整个节点，恢复时节点会从头重新执行，
+    # 所以必须排在所有有副作用的操作（执行工具、写日志、落盘）之前，否则其它工具会被重复执行
+    ask_user_results: Dict[str, ToolResult] = {}
+    ask_user_tool = tool_registry.get("ask_user")
+    if ask_user_tool is not None:
+        for call in llm_resp.tool_calls:
+            if call["name"].strip() == "ask_user":
+                try:
+                    ask_user_results[call["id"]] = await ask_user_tool.ainvoke(call["args"])
+                # GraphInterrupt 是 interrupt 暂停图的信号，必须原样抛出，不能当成工具出错吞掉
+                except GraphInterrupt:
+                    raise
+                except Exception as e:
+                    ask_user_results[call["id"]] = ToolResult.error(f"调用工具{call['name']}出现错误", str(e))
+
     # 调用tool
     results: List[Dict[str, ToolResult]] = []
     state_updates: Dict[str, Any] = {}
     for call in llm_resp.tool_calls:
         tool_name_str = call["name"].strip()
         tool_args = call["args"]
-        try:
-            tool = tool_registry.get(tool_name_str)
-            if tool is None:
-                raise ValueError(f"未找到工具: {tool_name_str}")
-            invoke_args = {**tool_args, "browser_oper": browser_oper}
-            if tool_name_str == "tool_search":
-                invoke_args["tool_registry"] = tool_registry
-                invoke_args["embedding_model"] = embedding_model
-            result: ToolResult = await tool.ainvoke(invoke_args)
+        if call["id"] in ask_user_results:
+            # ask_user 已在循环前处理（见上），直接复用结果
+            result = ask_user_results[call["id"]]
+        else:
+            try:
+                tool = tool_registry.get(tool_name_str)
+                if tool is None:
+                    raise ValueError(f"未找到工具: {tool_name_str}")
+                invoke_args = {**tool_args, "browser_oper": browser_oper}
+                if tool_name_str == "tool_search":
+                    invoke_args["tool_registry"] = tool_registry
+                    invoke_args["embedding_model"] = embedding_model
+                result: ToolResult = await tool.ainvoke(invoke_args)
 
-            # 若为 tool_search，将检索到的扩展工具 schema 动态挂载到 state["tools"]
-            if tool_name_str == "tool_search" and result.success:
-                mounted_schemas = (result.extra or {}).get("mounted_schemas") or []
-                for schema in mounted_schemas:
-                    matched_name = schema.get("function", {}).get("name")
-                    if schema and matched_name and matched_name not in existing_tool_names:
-                        tools.append(schema)
-                        existing_tool_names.add(matched_name)
-        except Exception as e:
-            result = ToolResult.error(f"调用工具{call['name']}出现错误", str(e))
+                # 若为 tool_search，将检索到的扩展工具 schema 动态挂载到 state["tools"]
+                if tool_name_str == "tool_search" and result.success:
+                    mounted_schemas = (result.extra or {}).get("mounted_schemas") or []
+                    for schema in mounted_schemas:
+                        matched_name = schema.get("function", {}).get("name")
+                        if schema and matched_name and matched_name not in existing_tool_names:
+                            tools.append(schema)
+                            existing_tool_names.add(matched_name)
+            except Exception as e:
+                result = ToolResult.error(f"调用工具{call['name']}出现错误", str(e))
 
         # 若返回结果过大，自动落盘到根目录 agent_space/，并按需挂载 read_tool_result
         raw_result_text = result.to_text()
@@ -106,8 +126,8 @@ async def node_tool_run(state: ApiderState, runtime: Runtime[ApiderContext]):
         state_updates.update({key: val for key, val in updates.items() if key != "facts"})
 
         results.append({call["id"]: result})
-        # add_facts 只是写回已确认的事实，不属于探索，不计入工具调用次数
-        if tool_name_str != "add_facts":
+        # add_facts 只是写回已确认的事实，ask_user 是向用户提问，都不属于探索，不计入工具调用次数
+        if tool_name_str not in ("add_facts", "ask_user"):
             tool_count += 1
 
         # CLI 显示工具调用过程（工具名 + 结果）并写入轨迹日志

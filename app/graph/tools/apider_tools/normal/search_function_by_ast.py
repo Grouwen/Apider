@@ -6,7 +6,7 @@ from pydantic import Field, SkipValidation
 from app.core.browser.browser_oper import BrowserOper
 from app.graph.tools.base import ToolResult, format_numbered_lines
 from app.graph.tools.tool_registry import ToolRegistry
-from app.util.ast_util import AstParseError, find_functions_by_keyword
+from app.util.ast_util import AstParseError, AstSyntaxError, find_functions_by_keyword
 
 
 @ToolRegistry.register
@@ -55,6 +55,11 @@ async def search_function_by_ast(
         return ToolResult.ok(
             data="\n".join(sections),
             summary=f"在script_id:{script_id}中搜索到包含'{keyword}'的function共{len(functions_dict)}条",
+        )
+    except AstSyntaxError as e:
+        return ToolResult.error(
+            f"解析js发生错误，script_id:{script_id},keyword:{keyword}",
+            f"JS 解析失败：{e}。可改用 search_js_by_keyword 按文本搜索",
         )
     except AstParseError as e:
         return ToolResult.error(
