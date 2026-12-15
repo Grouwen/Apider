@@ -12,4 +12,22 @@
 
 完整的分析方法论（启动 Checklist、分析流程、熔断切换、事实写回、停止与交付、禁止事项）放在技能文档里，按需用 `read_skill` 读取，不要凭记忆跳过其中的硬性规则：
 
-{{ skill_index }}
+{{ skill_index }}{% if task %}
+
+## 历史总结
+
+此前的聊天记录已被压缩为以下摘要（confirmed 的结论直接采信，禁止重新验证）：
+
+- 目标: {{ task }}
+- 关键发现:
+{% for item in confirmed %}
+  - "{{ item }}"
+{% endfor %}
+- 尝试过的信息:
+{% for attempt in attempts %}
+  - {"action": "{{ attempt.action }}", "result": "{{ attempt.result }}", "value": "{{ attempt.value }}"}
+{% endfor %}
+- 当前主要卡点: {% if blocker %}"{{ blocker }}"{% else %}无{% endif %}
+{% if next_best %}
+- 建议下一步: {{ next_best }}
+{% endif %}{% endif %}

@@ -69,3 +69,8 @@ MAX_READ_TOOL_RESULT_CHARS: Final[int] = 12000
 
 # tool_search 挂载的扩展工具保留的轮数（按新的用户提问计，超过后自动卸载）
 EXTENDED_TOOL_KEEP_TURNS: Final[int] = 3
+
+# 压缩时的保留窗口（按"往返"计：一次往返 = assistant 带 tool_call 的消息 + 对应 tool 结果）。
+# 发给 LLM 的始终是全量聊天记录；触发压缩时，窗口外的记录被整理成摘要、窗口内保留原样。
+# 可在 config 的 graph.memory.window_rounds 覆盖
+DEFAULT_MEMORY_WINDOW_ROUNDS: Final[int] = 50

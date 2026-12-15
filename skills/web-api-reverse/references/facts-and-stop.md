@@ -54,7 +54,7 @@
 
 ## 上下文压缩恢复协议
 
-用户消息中出现「## 历史总结」小节，说明此前的工具记录已被压缩为摘要。此时：
+系统提示词中出现「## 历史总结」小节，说明此前的聊天记录已被压缩为摘要。此时：
 
 1. **禁止重跑 Checklist**（references/startup-checklist.md）。恢复后第一句话："接续上次卡点：\<具体卡点>"，然后直接调用下一个工具
 2. **禁止为重建清单而调用 `list_requests_or_scripts` / `operate_script type=detail`**——script_id 映射仍在用户消息的 script_list 小节中，直接复用（页面整页跳转或刷新导致的 ID 失效除外，见系统提示词「ID 时效」）

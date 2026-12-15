@@ -27,7 +27,7 @@ Agent 会自主规划分析路径，调用工具收集证据，最终给出接�
 - **ReAct 式 Agent 架构**：基于 LangGraph 状态图实现 `LLM 决策 → 工具执行 → 证据回传 → 再决策` 的循环，支持 interrupt 人机交互（Agent 可通过 `ask_user` 工具向用户提问并等待回答；达到工具次数上限时可确认追加，或让模型总结当前进展后结束）
 - **静态 + 动态结合的分析工具链**：封装 CDP Network / Debugger / Runtime 三大域，提供 15+ 个分析工具
 - **AST 函数级定位**：基于 Babel（Node.js）解析 JS 语法树，按关键词定位函数源码与行列号，避免全文读取大 bundle；`deobfuscate_js` 可把压缩成一行的脚本可读化（格式化、常量折叠、字面量还原）
-- **长短记忆 + 上下文压缩**：上下文 token 占用达到 LLM 上下文窗口的 70% 时触发 LLM 摘要压缩，支撑 30+ 轮长链路分析不爆上下文
+- **全量记忆 + 上下文压缩**：完整聊天记录（含最终回复）随每轮请求发给 LLM；上下文 token 占用达到 LLM 上下文窗口的 70% 时触发 LLM 摘要压缩（压缩窗口外的旧记录，保留最近 N 个往返，默认 50 可配），支撑 30+ 轮长链路分析
 - **证据分级 Prompt 工程**：System Prompt 强制区分「已观察 / 推测 / 已验证」，杜绝模型把猜测写成事实
 - **技能渐进披露**：完整分析方法论放在 `skills/` 下的 Markdown 技能文档里（agent-skill 结构），系统提示词只保留索引与速览，Agent 按阶段用 `read_skill` 按需读取，降低常驻 token 占用
 - **噪声过滤**：内置请求噪声匹配规则（埋点上报、静态资源、第三方统计域名等），让 Agent 聚焦业务请求
@@ -189,7 +189,7 @@ uv run python -m app.main -q "分析这个页面数据加载逻辑https://spa2.s
 │   ├── domain/                    # 数据模型：请求、响应、脚本、断点数据
 │   ├── graph/                     # LangGraph 状态图
 │   │   ├── apider_graph.py        # 图定义与路由
-│   │   ├── apider_state.py        # 状态定义（长短记忆、token 计数）
+│   │   ├── apider_state.py        # 状态定义（全量聊天记录、token 计数）
 │   │   ├── nodes/                 # 节点：LLM 调用 / 工具执行 / 记忆压缩 / 计数与次数确认 / 进展总结
 │   │   └── tools/                 # 工具注册表与 15+ 分析工具
 │   ├── infrastructure/            # 浏览器与 LLM 初始化
@@ -210,12 +210,12 @@ uv run python -m app.main -q "分析这个页面数据加载逻辑https://spa2.s
 
 ### 长短记忆与上下文压缩
 
-逆向分析往往需要 20~30 轮工具调用，原始工具结果（网络报文、JS 源码）体积巨大。Apider 将工具结果分为：
+逆向分析往往需要 20~30 轮工具调用，原始工具结果（网络报文、JS 源码）体积巨大。Apider 的记忆机制：
 
-- **短期记忆**：最近一次压缩后的完整工具结果，直接注入上下文
-- **长期记忆**：历史压缩摘要（`history_compress`），记录已确认的接口、参数与进度
+- **全量聊天记录（`long_memory_context_list`）**：所有工具往返与最终回复按序保存，每次请求全量发给 LLM；最终回复也写回，模型能看到自己上一轮给过什么
+- **历史压缩摘要（`history_compress`）**：记录已确认的接口、参数与进度，注入系统提示词的「历史总结」小节
 
-当上下文 token 占用（LLM 返回的 input_tokens 加本轮新增的工具结果）达到 LLM 上下文窗口大小的 70% 时，由独立的压缩模型把此前的工具记录摘要为结构化 JSON，既控制成本又保留可回查的证据链。窗口大小在 `config/config.yaml` 的 `graph.llm.context_size` 中配置（默认 128000）。
+当上下文 token 占用（LLM 返回的 input_tokens 加本轮新增）达到 LLM 上下文窗口大小的 70% 时，由独立的压缩模型把**保留窗口之外**的旧记录摘要为结构化 JSON（保留最近 N 个往返，默认 50，在 `config/config.yaml` 的 `graph.memory.window_rounds` 配置），既控成本又保留可回查的证据链。上下文窗口大小在 `graph.llm.context_size` 中配置（默认 128000）。
 
 ### 证据分级
 

@@ -1,7 +1,7 @@
-from operator import add
-from typing import TypedDict, List, Dict, Any, Annotated
+from typing import TypedDict, List, Dict, Any
 
 from langchain_core.messages import AIMessage
+from langgraph.types import Overwrite
 
 
 class ApiderState(TypedDict):
@@ -10,9 +10,10 @@ class ApiderState(TypedDict):
 
     llm_resp:AIMessage # llm回复
 
-    long_memory_context_list: Annotated[List[Dict[str, Any]], add] # 长期记忆（工具执行结果）
-    short_memory_context_list: Annotated[List[Dict[str, Any]], add] # 短期记忆（工具执行结果）
-    current_tool_result:List[dict] # 本次轮次的tool执行结果与ai message
+    # 全量聊天记录（assistant 带 tool_call 的消息 + tool 结果消息 + 最终回复）。
+    # 每轮由 node_tool_run / node_call_agent 用 Overwrite 整体覆盖；
+    # 发给 LLM 时由 build_agent_messages 截取最近 N 个往返，压缩时窗口外的部分被整理成摘要
+    long_memory_context_list: List[Dict[str, Any]]
     tool_count: int # 调用工具次数
 
     history_compress: Dict[str,Any] # 历史工具调用总结
@@ -28,3 +29,10 @@ class ApiderState(TypedDict):
     facts:List[str] # 已确认的事实
     turn_number:int # 当前是本会话第几轮用户提问（从 1 开始）；扩展工具按此判断是否到期卸载
     mounted_tools:Dict[str,int] # tool_search 挂载的扩展工具名 -> 挂载时的轮次；超过保留轮数自动卸载
+
+
+def unwrap_memory(value) -> List[Dict[str, Any]]:
+    """langgraph 的 Overwrite 包装对象在下游节点读取时不会自动解包，取真实列表"""
+    if isinstance(value, Overwrite):
+        return list(value.value)
+    return list(value or [])

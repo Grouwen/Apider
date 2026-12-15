@@ -15,22 +15,24 @@ async def load_prompt(prompt_file_name:str,**kwargs):
     return template.format(**kwargs)
 
 
-async def load_apider_system_message_prompt() -> str:
-    """系统提示词 = 模板 + skills/ 目录生成的技能索引（调用方：node_call_agent / node_compress_memory）"""
-    return await load_prompt("apider_system_message.jinja2", skill_index=build_skill_index_text())
+async def load_apider_system_message_prompt(history_compress: Dict[str, Any] | None = None) -> str:
+    """系统提示词 = 模板 + skills/ 目录生成的技能索引 + 历史总结小节（调用方：node_call_agent / node_compress_memory）"""
+    return await load_prompt(
+        "apider_system_message.jinja2",
+        skill_index=build_skill_index_text(),
+        **(history_compress or {}),
+    )
 
 
 async def load_apider_user_message_prompt(user_input:str,
                                           facts:List[str],
                                           request_list:str,
-                                          script_list:str,
-                                          history_compress:Dict[str,Any])->str:
+                                          script_list:str)->str:
     user_message = await load_prompt("apider_user_message.jinja2",
                                      facts=facts,
                                      user_input=user_input,
                                      request_list=request_list,
-                                     script_list=script_list,
-                                     **history_compress)
+                                     script_list=script_list)
     return user_message
 
 async def load_compress_memory_prompt(user_input: str,history_compress: Dict[str,Any],

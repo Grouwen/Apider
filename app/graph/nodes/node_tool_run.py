@@ -3,10 +3,11 @@ from typing import List, Dict, Any
 
 from langgraph.errors import GraphInterrupt
 from langgraph.runtime import Runtime
+from langgraph.types import Overwrite
 
 from app.common.constants import DEFAULT_MAX_TOOL_RESULT_CHARS, EXTENDED_TOOL_KEEP_TURNS
 from app.graph.apider_context import ApiderContext
-from app.graph.apider_state import ApiderState
+from app.graph.apider_state import ApiderState, unwrap_memory
 from app.graph.tools.base import ToolResult, tool_to_schema
 from app.util.agent_space_util import offload_large_tool_result
 from app.util.log_util import cli_show_tool_call, log_trajectory
@@ -188,9 +189,10 @@ async def node_tool_run(state: ApiderState, runtime: Runtime[ApiderContext]):
         "tools": tools,
         "tool_count": tool_count,
         "mounted_tools": mounted_tools,
-        "long_memory_context_list": final_results,
-        "short_memory_context_list": final_results,
-        "current_tool_result": final_results,
+        # 全量聊天记录整体覆盖（本往返 = assistant(tool_calls) + 各 tool 结果）
+        "long_memory_context_list": Overwrite(
+            unwrap_memory(state.get("long_memory_context_list")) + final_results
+        ),
         "facts": facts,
         **state_updates,
     }

@@ -7,3 +7,6 @@ graph:
     tool_count: 30
     # 工具返回结果超过该字符数时自动落盘到根目录 agent_space/
     max_result_chars: 8000
+  memory:
+    # 发给 LLM 的聊天记录窗口（按往返计：一次往返 = 一次工具调用及其结果）
+    window_rounds: 50
