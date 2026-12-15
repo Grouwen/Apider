@@ -6,7 +6,7 @@ from typing import Optional
 from langgraph.types import Command
 from playwright.async_api import Playwright, Browser
 
-from app.common.constants import USER_CONFIG_PATH
+from app.common.constants import MAX_TOOL_COUNT, USER_CONFIG_PATH
 from app.config.user_config import UserConfig
 from app.core.browser.browser_oper import BrowserOper
 from app.graph.apider_context import ApiderContext
@@ -36,9 +36,13 @@ async def _run_turn(
     执行单轮用户对话（包含多步工具调用与中断恢复）
     """
     log_trajectory("USER_TURN_START", user_input=user_input, turn_number=turn_number)
+    # 每个新用户提问轮次重置计数：工具调用次数清零，最大次数回收为配置值（追加额度不跨轮）
+    user_config = apider_context["user_config"]
     turn_state: ApiderState = {
         "user_input": user_input,
         "round_tokens": 0,
+        "tool_count": 0,
+        "max_tool_count": user_config.get("graph.tool.tool_count", MAX_TOOL_COUNT),
         # 每个新用户提问轮次 +1，扩展工具按 (turn_number - 挂载轮次) 到期卸载
         "turn_number": turn_number,
         "mounted_tools": {},
@@ -55,6 +59,9 @@ async def _run_turn(
         except EOFError:
             # 标准输入已关闭（如管道、后台运行），读不到回答：按“未回答”恢复，由图决定后续
             cli_output("[Apider] 读不到交互输入，按“未回答”继续。")
+            resume_input = ""
+        except KeyboardInterrupt:
+            cli_output("\n[Apider] 已取消提问，按“未回答”继续。")
             resume_input = ""
         log_trajectory("USER_INTERRUPT_RESUME", resume_input=resume_input)
         result = await apider_app.ainvoke(
