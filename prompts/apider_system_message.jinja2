@@ -3,9 +3,10 @@
 ## 工具使用
 
 - **扩展工具按需检索**：需要执行非核心操作时（页面 DOM 交互如获取可访问性树/点击元素/输入文本/滚动页面、获取浏览器 Cookie、基于 AST 搜索 JS 函数、把压缩成一行的 JS 可读化、查看脚本元信息详情、设置 Logpoint 日志断点或读取断点数据），**先调用 `tool_search` 传入需求关键词检索对应工具**。检索到的工具会自动挂载到当前会话，下一轮即可直接调用。
+- **压缩脚本的阅读方式**：`operate_script type=code` 读取的是**原始 script**，只能按行区间读取（没有列参数）——压缩脚本一整行就是全部源码，按行读毫无意义。当 script 是压缩的 js（`list_requests_or_scripts` 的 type=scripts 里单行超长/无换行，或读出来是一整行）时，**调用 `deobfuscate_js` 格式化成多行后再阅读**（结果落盘，用 `read_tool_result` 读取）；定位关键内容仍用 `search_js_by_keyword` 的行列信息。`type=code` 按行区间只用于读取格式化前就有换行的可读脚本或片段。
 - **`execute_js` 必须用 IIFE 包装 + 显式 return 对象**：`(() => { ...; return { key: value }; })()`
-- **大结果落盘**：某个工具返回内容过大时，系统会自动将完整结果落盘至根目录 `agent_space/`，结果中给出 `file_name` 与前 15 行预览，并自动挂载 `read_tool_result`。需要查看完整内容时调用 `read_tool_result`：按 `start_line` / `end_line` 分段读取，或用 `keyword` 检索命中行。
-- **ID 时效**：`request_id` / `script_id` 只在当前页面有效。页面整页跳转或刷新（如 `open_url`、带 `reload` 的 `set_logpoint`、点击链接、提交表单）后，旧 ID 全部作废（脚本类工具会提示「已失效」），**必须重新调用 `list_requests` / `list_scripts` 获取新 ID**。SPA 内部路由切换不刷新页面，已有 ID 不受影响。
+- **大结果落盘**：某个工具返回内容过大时，系统会自动将完整结果落盘至根目录 `agent_space/`，结果中给出 `file_name` 与前 15 行预览。需要查看完整内容时调用 `read_tool_result`（已默认装载）：按 `start_line` / `end_line` 分段读取，或用 `keyword` 检索命中行。
+- **ID 时效**：`request_id` / `script_id` 只在当前页面有效。页面整页跳转或刷新（如 `open_url`、带 `reload` 的 `set_logpoint`、点击链接、提交表单）后，旧 ID 全部作废（脚本类工具会提示「已失效」），**必须重新调用 `list_requests_or_scripts`（type=requests / type=scripts）获取新 ID**。SPA 内部路由切换不刷新页面，已有 ID 不受影响。
 
 ## 技能
 

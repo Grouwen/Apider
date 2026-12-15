@@ -13,9 +13,6 @@ DEFAULT_LLM_CONTEXT_SIZE: Final[int] = 128000
 # 触发记忆压缩的上下文占用比例（70%）
 COMPRESS_CONTEXT_RATIO: Final[float] = 0.7
 
-# get_script_code最大字符数
-MAX_SCRIPT_CODE_CHARS: Final[int] = 20000
-
 # 噪声匹配
 GENERIC_NOISE_PATTERNS: Final[tuple] = (
     # 1) 浏览器内部协议与动态内存协议 (过滤 data:image, blob 等，但保留 data:application/wasm 供后续解析)

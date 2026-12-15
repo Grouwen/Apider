@@ -107,7 +107,7 @@ async def main(
         await cdp.send("Page.enable")
         browser_oper = BrowserOper(context, page, cdp)
 
-        # 初始化tools（默认加载 11 个核心工具 + tool_search + ask_user + read_skill，共 14 个核心工具）
+        # 初始化tools（默认加载 10 个核心分析工具 + tool_search + ask_user + read_skill，共 13 个核心工具）
         tool_registry = ToolRegistry()
         tools = tool_registry.core_schemas()
 

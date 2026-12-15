@@ -26,7 +26,7 @@ def _explain_error(e: Exception) -> str:
     "set_logpoint",
     description=(
         "设置日志断点，在console中打印变量。url 与 script_id 二选一：常规脚本用 url；"
-        "动态脚本（list_scripts 里列在“动态脚本”一行、没有 url 的脚本）用 script_id。"
+        "动态脚本（list_requests_or_scripts 的 type=scripts 里列在“动态脚本”一行、没有 url 的脚本）用 script_id。"
         "按 script_id 设置的断点在页面刷新或跳转后失效，不能与 reload 同时使用"
     ),
 )
@@ -44,7 +44,7 @@ async def set_logpoint(
         if bool(url) == bool(script_id):
             return ToolResult.error(
                 "设置logpoint失败。",
-                "url 与 script_id 必须且只能提供一个：常规脚本用 url；动态脚本（list_scripts 中列在“动态脚本”一行、没有 url）用 script_id。",
+                "url 与 script_id 必须且只能提供一个：常规脚本用 url；动态脚本（list_requests_or_scripts 的 type=scripts 里列在“动态脚本”一行、没有 url）用 script_id。",
             )
         if script_id and reload:
             return ToolResult.error(
@@ -70,7 +70,7 @@ async def set_logpoint(
             if browser_oper.debug.is_script_stale(script_id):
                 return ToolResult.error(
                     f"设置{target} 的logpoint失败。",
-                    "该script_id对应的脚本已失效（页面已刷新或跳转，旧script_id作废）。请重新调用 list_scripts 获取当前页面的新script_id。",
+                    "该script_id对应的脚本已失效（页面已刷新或跳转，旧script_id作废）。请重新调用 list_requests_or_scripts(type='scripts') 获取当前页面的新script_id。",
                 )
             logpoint = await browser_oper.debug.set_logpoint_by_id(
                 logpoint_uuid, script_id, line_number - 1, column_number, tagged_message
@@ -98,7 +98,7 @@ async def set_logpoint(
 
             if reload:
                 await browser_oper.dom.reload()
-                refresh_note = "页面已刷新，之前的 request_id/script_id 已失效，请重新调用 list_requests / list_scripts 获取新ID。"
+                refresh_note = "页面已刷新，之前的 request_id/script_id 已失效，请重新调用 list_requests_or_scripts 获取新ID。"
 
         data = "\n".join([
             f"logpoint_uuid: {logpoint_uuid}",

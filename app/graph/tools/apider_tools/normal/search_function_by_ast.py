@@ -14,7 +14,6 @@ from app.util.ast_util import AstParseError, AstSyntaxError, find_functions_by_k
 async def search_function_by_ast(
     script_id: Annotated[str, Field(description="js文件的script_id")],
     keyword: Annotated[str, Field(description="搜索关键词")],
-    max_chars: Annotated[int, Field(description="最大字符数，默认1000")] = 1000,
     browser_oper: Annotated[BrowserOper | None, InjectedToolArg, SkipValidation] = None,
 ) -> ToolResult:
     try:
@@ -22,7 +21,7 @@ async def search_function_by_ast(
         if browser_oper.debug.is_script_stale(script_id):
             return ToolResult.error(
                 f"在script_id:{script_id}中搜索{keyword}发生错误",
-                "该script_id对应的脚本已失效（页面已刷新或跳转，旧script_id作废）。请重新调用 list_scripts 获取当前页面的新script_id，再用新script_id调用本工具。",
+                "该script_id对应的脚本已失效（页面已刷新或跳转，旧script_id作废）。请重新调用 list_requests_or_scripts(type='scripts') 获取当前页面的新script_id，再用新script_id调用本工具。",
             )
 
         code_with_line_list = await browser_oper.debug.get_script_code_by_id(script_id)
@@ -48,7 +47,8 @@ async def search_function_by_ast(
             sections.append(
                 f"[函数 #{idx}] {function['name']} (起始位置: 行 {function['line']}, 列 {function['column']})"
             )
-            sections.append(format_numbered_lines(function["source"][:max_chars], start_line=function["line"]))
+            # 函数源码全量返回；多条大函数超阈值时由统一的落盘机制处理
+            sections.append(format_numbered_lines(function["source"], start_line=function["line"]))
         if parse_error_note:
             sections.append(f"[注意] {parse_error_note}")
 

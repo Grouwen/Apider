@@ -26,11 +26,11 @@ async def get_hook_data(
             f"hook_uuid: {hook_uuid}",
             f"call_count: {len(records)}",
             f"last_call_time: {last.get('timestamp')}",
-            f"last_args_preview: {str(last.get('args', ''))[:200]}",
+            f"last_args_preview: {str(last.get('args', ''))}",
         ])
         return ToolResult.ok(
             data=data,
-            summary=f"获取hook数据成功，hook_id:{hook_uuid} 共捕获 {len(records)} 次调用",
+            summary=f"获取hook数据成功，hook_uuid:{hook_uuid} 共捕获 {len(records)} 次调用",
         )
 
     lines = [f"[Hook {hook_uuid}] 共 {len(records)} 条原始记录"]

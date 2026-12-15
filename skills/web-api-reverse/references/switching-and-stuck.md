@@ -7,7 +7,7 @@
 - 同一 script 失败 ≥2 次
 - **代码平均行长度 > 500 或变量名为无意义单字母**
 - **同一 script 内 search_js_by_keyword 超过 2 次仍未定位到参数构造逻辑**
-- **同一 script 的 get_script_code 累计 ≥ 4 次**
+- **同一 script 的 operate_script type=code 累计 ≥ 4 次**
 
 **熔断后**：立即切换至 add_hook 动态拦截，禁止在同一 script 内继续搜索。
 
@@ -18,7 +18,7 @@
 3. 参数为 32 位/40 位/64 位十六进制字符串（疑似 MD5/SHA1/SHA256）但源码中搜不到算法名；
 4. 请求头含 `Authorization: Basic` 或 `Bearer` 但无法直接定位到赋值点；
 5. 已知组件/库但仍在压缩文件中搜索关键字；
-6. 同一 script 的 `get_script_code` 累计 ≥ 4 次仍未拿到关键信息。
+6. 同一 script 的 `operate_script type=code` 累计 ≥ 4 次仍未拿到关键信息。
 
 **切换后目标**：不再试图「读懂代码」，改为「拦截请求，观察参数在发送前的最终形态」。**判定为黑盒路径后，禁止在同一 script 内继续使用 search_js_by_keyword。违反此规则视为分析失败。**
 

@@ -20,7 +20,6 @@ async def add_hook(
     capture_args: Annotated[bool, Field(description="是否记录参数，默认 true")] = True,
     capture_return: Annotated[bool, Field(description="是否记录返回值，默认 true")] = True,
     capture_stack: Annotated[bool, Field(description="是否记录调用栈，默认 true")] = True,
-    max_records: Annotated[int, Field(description="最多记录条数，默认 50")] = 50,
     browser_oper: Annotated[BrowserOper | None, InjectedToolArg, SkipValidation] = None,
 ) -> ToolResult:
     hook_id = uuid.uuid4().hex[:8]
@@ -53,7 +52,7 @@ async def add_hook(
 
                 if ({str(capture_args).lower()}) {{
                     rec.args = Array.from(arguments).map(a => {{
-                        try {{ return JSON.stringify(a).substring(0, 500); }} catch(e) {{ return String(a).substring(0, 500); }}
+                        try {{ return JSON.stringify(a); }} catch(e) {{ return String(a); }}
                     }});
                 }}
 
@@ -66,11 +65,8 @@ async def add_hook(
                     result = orig.apply(this, arguments);
                 }} catch(err) {{
                     rec.type = 'error';
-                    rec.error = String(err.message || err).substring(0, 500);
+                    rec.error = String(err.message || err);
                     window.__agent_hooks__['{hook_id}'].push(rec);
-                    if (window.__agent_hooks__['{hook_id}'].length > {max_records}) {{
-                        window.__agent_hooks__['{hook_id}'].shift();
-                    }}
                     throw err;
                 }}
 
@@ -81,27 +77,24 @@ async def add_hook(
                                 window.__agent_hooks__['{hook_id}'].push({{
                                     timestamp: new Date().toISOString(),
                                     type: 'return',
-                                    returnValue: (function(){{ try{{ return JSON.stringify(val).substring(0,500); }}catch(e){{ return String(val).substring(0,500); }} }})()
+                                    returnValue: (function(){{ try{{ return JSON.stringify(val); }}catch(e){{ return String(val); }} }})()
                                 }});
                             }},
                             err => {{
                                 window.__agent_hooks__['{hook_id}'].push({{
                                     timestamp: new Date().toISOString(),
                                     type: 'return',
-                                    returnValue: 'Promise rejected: ' + String(err).substring(0, 500)
+                                    returnValue: 'Promise rejected: ' + String(err)
                                 }});
                             }}
                         );
                     }} else {{
-                        try {{ rec.returnValue = JSON.stringify(result).substring(0, 500); }} catch(e) {{ rec.returnValue = String(result).substring(0, 500); }}
+                        try {{ rec.returnValue = JSON.stringify(result); }} catch(e) {{ rec.returnValue = String(result); }}
                     }}
                 }}
 
                 rec.type = rec.type || 'call';
                 window.__agent_hooks__['{hook_id}'].push(rec);
-                if (window.__agent_hooks__['{hook_id}'].length > {max_records}) {{
-                    window.__agent_hooks__['{hook_id}'].shift();
-                }}
 
                 return result;
             }};
@@ -140,7 +133,6 @@ async def add_hook(
             f"hook_uuid: {hook_id}",
             f"function_path: {function_path}",
             f"capture: args={capture_args}, return={capture_return}, stack={capture_stack}",
-            f"max_records: {max_records}",
         ])
         return ToolResult.ok(
             data=data,

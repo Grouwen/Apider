@@ -16,9 +16,8 @@ def _search_one(
     keyword: str,
     is_regex: bool,
     case_sensitive: bool,
-    max_matches: int = 10,
-    context_chars: int = 200,
 ):
+    """返回全部匹配（相邻命中按上下文重叠合并成组）；不过量截断，结果过大由统一落盘处理"""
     if is_regex:
         regex_flags = 0 if case_sensitive else re.IGNORECASE
         compiled = re.compile(keyword, regex_flags)
@@ -41,8 +40,6 @@ def _search_one(
 
     all_matches = []
     for m in compiled.finditer(js_code):
-        if len(all_matches) >= max_matches:
-            break
         start_line, start_col = char_to_line_col(m.start())
         end_line, end_col = char_to_line_col(m.end())
         all_matches.append({
@@ -55,6 +52,7 @@ def _search_one(
             "matched_text": m.group(),
         })
 
+    context_chars = 200  # 相邻命中的合并窗口：间距小于它的命中归为一组
     groups: list[list[dict]] = []
     for match in all_matches:
         if not groups:
@@ -99,8 +97,6 @@ async def search_js_by_keyword(
     keyword: Annotated[str, Field(description="要搜索的关键字")],
     is_regex: Annotated[bool, Field(description="是否开启正则")],
     case_sensitive: Annotated[bool, Field(description="是否区分大小写")],
-    max_matches: Annotated[int, Field(description="最多返回的匹配结果数量，默认10")] = 10,
-    context_chars: Annotated[int, Field(description="匹配点前后各截取的字符数，默认200")] = 200,
     browser_oper: Annotated[BrowserOper | None, InjectedToolArg, SkipValidation] = None,
 ) -> ToolResult:
     sections: List[str] = []
@@ -108,7 +104,7 @@ async def search_js_by_keyword(
         # 脚本失效检查（页面已导航/刷新后旧 script_id 不再可用）
         if browser_oper.debug.is_script_stale(script_id):
             sections.append(
-                f"=== script_id: {script_id} ===\n该script_id对应的脚本已失效（页面已刷新或跳转）。请重新调用 list_scripts 获取新script_id。"
+                f"=== script_id: {script_id} ===\n该script_id对应的脚本已失效（页面已刷新或跳转）。请重新调用 list_requests_or_scripts(type='scripts') 获取新script_id。"
             )
             continue
 
@@ -117,7 +113,7 @@ async def search_js_by_keyword(
         js_code = "\n".join(lines)
         try:
             result = _search_one(
-                js_code, lines, keyword, is_regex, case_sensitive, max_matches, context_chars
+                js_code, lines, keyword, is_regex, case_sensitive
             )
         except re.error as e:
             sections.append(f"=== script_id: {script_id} ===\n使用re匹配错误，错误原因:{str(e)}")

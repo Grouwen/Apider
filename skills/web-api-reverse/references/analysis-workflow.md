@@ -33,11 +33,12 @@
 **步骤 4｜白盒路径 — 静态分析**（仅在代码可读时执行）：
 
 - **读取代码的硬约束（关键）**：
+  - **压缩脚本禁止直接读**：`operate_script type=code` 读取的是原始 script，只能按行区间（`start_line` / `end_line`，没有列参数）——压缩脚本一整行就是全部源码，读了也没法看。判断为压缩 js 时，先调用 `deobfuscate_js` 可读化，用 `read_tool_result` 阅读格式化后的内容。
   - 读取代码前，**先用 `search_js_by_keyword` 定位关键行号**，再窄读（±30 行）。禁止"盲读大段代码再找关键字"——这种顺序在压缩代码上 ROI 极低。
-  - **同一 script 的 `get_script_code` 调用次数硬上限：4 次**。超过即视为白盒路径失效，切换黑盒 add_hook。
-  - `get_script_code` 的 `max_len` 默认上限 **8000**。超过 8000 必须在调用前用一句话说明理由（如"该函数体超长且不可分割"）。单次调用 `max_len` 禁止超过 20000。
-  - **禁止对同一 script_id + 行区间重复调用 `get_script_code`**。若需读取新内容，`start_line` 必须严格大于上一次的 `end_line`。已读过的内容如需回顾，从历史工具结果或压缩摘要中查找。
-- **白盒分析动作**：沿 Initiator 定位代码（带熔断）→ 关键词搜索（限定业务 chunk，小 max_matches）→ Webpack 跨 Chunk 追踪 → 确认算法后，本地独立计算验证。
+  - **同一 script 的 `operate_script type=code` 调用次数硬上限：4 次**。超过即视为白盒路径失效，切换黑盒 add_hook。
+  - **禁止对同一 script_id + 行区间重复调用 `operate_script type=code`**。若需读取新内容，`start_line` 必须严格大于上一次的 `end_line`。已读过的内容如需回顾，从历史工具结果或压缩摘要中查找。
+  - 工具结果过大时系统会自动落盘（`agent_space/` + `read_tool_result`），无需在调用时考虑截断参数；单次读取区间仍要按"窄读"原则给出。
+- **白盒分析动作**：沿 Initiator 定位代码（带熔断）→ 关键词搜索（限定业务 chunk）→ Webpack 跨 Chunk 追踪 → 确认算法后，本地独立计算验证。
 
 **验证策略**：
 

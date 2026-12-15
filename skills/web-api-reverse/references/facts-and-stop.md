@@ -31,7 +31,7 @@
 
 - **总 token 消耗 ≥ 200,000** → 立即停止，整理已有证据出报告
 - **同一函数/算法已验证 ≥ 2 次且结果一致** → 不再验证该函数
-- **同一 script 的 get_script_code 累计 ≥ 4 次** → 不再读该 script
+- **同一 script 的 operate_script type=code 累计 ≥ 4 次** → 不再读该 script
 - **触发上下文压缩 ≥ 2 次** → 立即评估是否已有足够证据，若有则停止
 
 **内容触发**：
@@ -47,7 +47,7 @@
 0. **先调用一次 `add_facts` 最终补录**：把本轮所有已确认但尚未写回的事实一次性提交
    （不重录压缩摘要已有内容），然后才进入报告整理。报告第 ①②③ 项中的每条结论，
    必须能在 add_facts 写回记录或压缩摘要 confirmed 中找到对应条目，否则该结论降级为推测。
-1. **禁止再调用任何探索性工具**（`get_script_code` / `search_js_by_keyword` / `add_hook`）
+1. **禁止再调用任何探索性工具**（`operate_script type=code` / `search_js_by_keyword` / `add_hook`）
 2. 仅允许调用 `execute_js` 做最终验证（最多 1 次），然后输出报告
 3. 报告默认包含：① 加密算法（类型 + 模式 + padding + 输出格式）② 关键参数构造（接口、方法、字段、动态 token 来源）③ 验证证据（hook 捕获 / execute_js 输出 / 抓包对照）④ 纯协议复现代码（Python）⑤ 未解决卡点（若有）。
    **用户只要其中一部分时，只输出要求的部分**（如"给我端到端代码"只给 ④，不要重复报告分析结论）。
@@ -57,7 +57,7 @@
 用户消息中出现「## 历史总结」小节，说明此前的工具记录已被压缩为摘要。此时：
 
 1. **禁止重跑 Checklist**（references/startup-checklist.md）。恢复后第一句话："接续上次卡点：\<具体卡点>"，然后直接调用下一个工具
-2. **禁止为重建清单而调用 `list_scripts` / `get_script_detail`**——script_id 映射仍在用户消息的 script_list 小节中，直接复用（页面整页跳转或刷新导致的 ID 失效除外，见系统提示词「ID 时效」）
+2. **禁止为重建清单而调用 `list_requests_or_scripts` / `operate_script type=detail`**——script_id 映射仍在用户消息的 script_list 小节中，直接复用（页面整页跳转或刷新导致的 ID 失效除外，见系统提示词「ID 时效」）
 3. 若历史总结中已有结论（如"SM4_key='tiekeyuankp12306'"），**禁止重新验证该结论**，直接采信并继续
 4. 压缩后优先检查 Early Stop 预算红线是否已触发——若已触发，立即整理报告，不再调用探索性工具
 5. **禁止重读已读过的技能文件**（包括本技能的 SKILL.md 与 references/ 文件）

@@ -20,7 +20,7 @@ def _update_prompt(
     """
     返回需要写回 state 的字段：
     - facts：本轮新增的事实，由调用方并入累计列表
-    - script_list / request_list：最近一次 list_scripts / list_requests 返回的可视化纯文本，整体覆盖
+    - script_list / request_list：最近一次 list_requests_or_scripts 返回的可视化纯文本，按 type 整体覆盖
     """
     updates: Dict[str, Any] = {}
 
@@ -28,10 +28,12 @@ def _update_prompt(
         new_facts = tool_args.get("facts", [])
         if new_facts:
             updates["facts"] = new_facts
-    elif tool_name_str == "list_scripts" and result.success and result.data:
-        updates["script_list"] = result.data
-    elif tool_name_str == "list_requests" and result.success and result.data:
-        updates["request_list"] = result.data
+    elif tool_name_str == "list_requests_or_scripts" and result.success and result.data:
+        # type=scripts 写 script_list，type=requests 写 request_list
+        if tool_args.get("type") == "scripts":
+            updates["script_list"] = result.data
+        else:
+            updates["request_list"] = result.data
 
     return updates
 
@@ -121,7 +123,8 @@ async def node_tool_run(state: ApiderState, runtime: Runtime[ApiderContext]):
             except Exception as e:
                 result = ToolResult.error(f"调用工具{call['name']}出现错误", str(e))
 
-        # 若返回结果过大，自动落盘到根目录 agent_space/，并按需挂载 read_tool_result
+        # 若返回结果过大，自动落盘到根目录 agent_space/。read_tool_result 已是核心工具（首轮已绑定），
+        # 此挂载分支仅兜底：兼容旧 checkpoint 会话等未绑定的场景
         raw_result_text = result.to_text()
         offloaded_result = offload_large_tool_result(
             tool_name=tool_name_str,

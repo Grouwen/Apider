@@ -23,8 +23,8 @@ class ApiderState(TypedDict):
 
     tool_token:int # 当前上下文token占用估算，达到llm上下文大小(config: graph.llm.context_size)的70%时触发压缩
 
-    request_list:str # 最近一次list_requests返回的可视化纯文本
-    script_list:str # 最近一次list_scripts返回的可视化纯文本
+    request_list:str # 最近一次 list_requests_or_scripts(type="requests") 返回的可视化纯文本
+    script_list:str # 最近一次 list_requests_or_scripts(type="scripts") 返回的可视化纯文本
     facts:List[str] # 已确认的事实
     turn_number:int # 当前是本会话第几轮用户提问（从 1 开始）；扩展工具按此判断是否到期卸载
     mounted_tools:Dict[str,int] # tool_search 挂载的扩展工具名 -> 挂载时的轮次；超过保留轮数自动卸载

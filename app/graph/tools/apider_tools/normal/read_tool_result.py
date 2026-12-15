@@ -17,6 +17,7 @@ from app.util.agent_space_util import read_offloaded_file
         "读取根目录 agent_space/ 下保存的大结果落盘文本文件（.txt）。"
         "支持按行号区间读取（start_line / end_line），或按 keyword 检索命中行（返回带 行号| 前缀的内容）。"
     ),
+    extras={"is_core": True},
 )
 async def read_tool_result(
     file_name: Annotated[str, Field(description="落盘文件名或相对路径（如 20261212_xxx.txt 或 agent_space/20261212_xxx.txt）")],

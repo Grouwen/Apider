@@ -68,18 +68,16 @@ Agent 会自主规划分析路径，调用工具收集证据，最终给出接�
 
 ## 工具列表
 
-默认向 LLM 绑定 **14 个核心工具（11 个核心分析工具 + `tool_search` + `ask_user` + `read_skill`）**，其余扩展工具可通过 `tool_search`（基于 OpenAI 兼容格式的 Embedding 模型向量检索）按需检索并动态挂载：
+默认向 LLM 绑定 **13 个核心工具（10 个核心分析工具 + `tool_search` + `ask_user` + `read_skill`）**，其余扩展工具可通过 `tool_search`（基于 OpenAI 兼容格式的 Embedding 模型向量检索）按需检索并动态挂载：
 
-### 核心工具（默认加载，共 14 个）
+### 核心工具（默认加载，共 13 个）
 
 | 分类 | 工具 | 说明 |
 |---|---|---|
 | dom | `open_url` | 打开目标网站地址 |
-| network | `list_requests` | 列出捕获的网络请求（含噪声过滤） |
-| network | `get_request_detail` | 查看请求详情（URL、请求头、调用栈） |
-| network | `get_request_response` | 获取响应体 |
-| network | `list_scripts` | 列出页面加载的 JS 脚本 |
-| network | `get_script_code` | 按 script_id 读取脚本源码 |
+| network | `list_requests_or_scripts` | 列出捕获的网络请求或页面 JS 脚本（type=requests / scripts） |
+| network | `operate_requests` | 查看单个请求的详情（含调用栈）或响应体（type=detail / response） |
+| normal | `operate_script` | 查看脚本元信息（type=detail）或按行区间读取脚本源码（type=code） |
 | network | `search_js_by_keyword` | 在脚本中按关键词搜索 |
 | runtime | `add_hook` | 对页面全局函数/对象方法注入 Hook |
 | runtime | `get_hook_data` | 读取 Hook 捕获的输入输出 |
@@ -88,16 +86,15 @@ Agent 会自主规划分析路径，调用工具收集证据，最终给出接�
 | normal | `tool_search` | 基于 Embedding 向量检索并动态挂载扩展工具（挂载的扩展工具保留 3 轮用户提问，超期自动卸载；`read_tool_result` 不受此限制） |
 | normal | `ask_user` | 向用户提问并等待回答（暂停图并保存 checkpoint，回答后恢复） |
 | normal | `read_skill` | 读取 `skills/` 目录下的技能文档（只允许读 .md） |
+| normal | `read_tool_result` | 分段或按关键词读取 `agent_space/` 下的大结果落盘文件（落盘时若未挂载会自动补挂） |
 
 ### 扩展工具（通过 `tool_search` 检索挂载）
 
 | 分类 | 工具 | 说明 |
 |---|---|---|
 | network | `get_cookie` | 获取浏览器 Cookie（支持按域名过滤） |
-| network | `get_script_detail` | 查看脚本元信息 |
 | normal | `search_function_by_ast` | 基于 Babel AST 按关键词定位函数（名称、源码、行列号） |
 | normal | `deobfuscate_js` | 把压缩成一行的 JS 可读化（格式化、常量折叠、字面量还原），结果落盘到 `agent_space/` |
-| normal | `read_tool_result` | 分段或按关键词读取 `agent_space/` 下的大结果落盘文件 |
 | debug | `set_logpoint` | 在指定源码位置设置日志断点（常规脚本按 url，动态脚本按 script_id） |
 | debug | `get_logpoint_data` | 读取日志断点捕获的数据 |
 | dom | `get_aria_snapshot` / `click_dom` / `input_dom` / `scroll` | 浏览器 DOM 交互，用于触发目标行为 |
